@@ -188,7 +188,7 @@
     "YiyanBot"
     "YouBot"
     "ZanistaBot")
-  "User agents of known AI bots, to pass as :blocklist to *mw-ua-blocker*.")
+  "User agents of known AI bots, to pass as :blocklist to ua-blocker-middleware.")
 
 (defparameter +non-respecting-ai-bots+
   '("AddSearchBot"

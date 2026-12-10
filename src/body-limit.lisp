@@ -3,7 +3,7 @@
   (:import-from #:circular-streams
                 #:circular-input-stream
                 #:make-circular-input-stream)
-  (:export #:*mw-body-limit*))
+  (:export #:body-limit-middleware))
 (in-package #:lack-mw/body-limit)
 
 (defun payload-too-large (env)
@@ -21,10 +21,14 @@
               when (< read (length buffer)) return nil)
       (file-position stream 0))))
 
-(defparameter *mw-body-limit*
-  (lambda (app &key (max-size (error ":max-size is required for *mw-body-limit*"))
-                    (on-error #'payload-too-large))
-    (check-type max-size (integer 0))
+(defun body-limit-middleware (&key (max-size (error ":max-size is required for body-limit-middleware"))
+                                   (on-error #'payload-too-large))
+  "Rejects request bodies larger than :max-size bytes (required) by calling
+:on-error, a function taking env and returning a response (default: 413
+\"Payload Too Large\"). A body of unknown length (Transfer-Encoding) is read up
+to the limit before the app runs."
+  (check-type max-size (integer 0))
+  (lambda (app)
     (lambda (env)
       (let ((chunked (gethash "transfer-encoding" (getf env :headers)))
             (content-length (let ((cl (getf env :content-length)))
@@ -46,8 +50,4 @@
                  (funcall on-error env)
                  (funcall app (list* :raw-body stream env)))))
           ;; No length headers: there is no body
-          (t (funcall app env))))))
-  "Rejects request bodies larger than :max-size bytes (required) by calling
-:on-error, a function taking env and returning a response (default: 413
-\"Payload Too Large\"). A body of unknown length (Transfer-Encoding) is read up
-to the limit before the app runs.")
+          (t (funcall app env)))))))

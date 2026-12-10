@@ -9,22 +9,21 @@ This middleware detects the user's preferred language from the query string, coo
   (:use #:cl)
   (:import-from #:lack)
   (:import-from #:lack-mw
-                #:with-args
-                #:*mw-language*
-                #:language))
+                #:language-middleware
+                #:detected-language))
 (in-package #:app/main)
 
 (defparameter *app*
   (lack:builder
-    (with-args *mw-language*
-      :supported-languages '("en" "ja") ; must include the fallback language
-      :fallback-language "en")
+    (language-middleware
+     :supported-languages '("en" "ja") ; must include the fallback language
+     :fallback-language "en")
     (lambda (env)
       `(200 (:content-type "text/plain")
-            (,(format nil "Current language: ~a" (language env)))))))
+            (,(format nil "Current language: ~a" (detected-language env)))))))
 ```
 
-`(language env)` returns the detected language (the `:lack-mw.language` key in env). It is always one of `:supported-languages`, exactly as written there.
+`(detected-language env)` returns the detected language (the `:lack-mw.language` key in env). It is always one of `:supported-languages`, exactly as written there.
 
 ## Options
 
@@ -51,5 +50,5 @@ A detected code matches a supported one exactly, or by RFC 4647 lookup truncatio
 - Invalid options (fallback not supported, negative path index, unknown detector, unknown cookie option) signal an error when the middleware is built.
 - The `:path` detector reads the original `:request-uri`, so it still works when `:path-info` has been rewritten (e.g. by `lack/middleware/mount`).
 - Errors inside a detector or `:convert-detected-language` are ignored and the next detector is tried; errors while building the cookie (e.g. an invalid cookie name) skip caching.
-- Cookie parsing and serialization are small built-in helpers (no extra dependency). The cookie value is URL-encoded, like Hono's `setCookie`.
-- Detectors are not exported as separate functions (Hono exports `detectFromQuery` etc.).
+- Cookie parsing and serialization are small built-in helpers (no extra dependency). The cookie value is URL-encoded.
+- Detectors are not exported as separate functions.

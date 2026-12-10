@@ -3,7 +3,7 @@
   (:import-from #:lack-mw/helpers/escape
                 #:escape-html
                 #:escape-json)
-  (:export #:*mw-recovery*))
+  (:export #:recovery-middleware))
 (in-package #:lack-mw/recovery)
 
 (defun content-type (format)
@@ -67,9 +67,16 @@ unwinds and returns the result of calling HANDLE with the condition and it."
           (return-from call-with-recovery (funcall thunk))))
     (funcall handle condition backtrace)))
 
-(defparameter *mw-recovery*
-  (lambda (app &key (format :html) dev-mode (logger #'default-logger) on-error)
-    (check-type format (member :html :json :text))
+(defun recovery-middleware (&key (format :html) dev-mode (logger #'default-logger) on-error)
+  "The last line of defense: catches any error left unhandled further in, and
+answers 500. :FORMAT is :HTML (default), :JSON or :TEXT. With :DEV-MODE true,
+the body also shows the condition's type, message and backtrace; never enable
+it in production. :LOGGER, a function of (condition backtrace env), is called
+for each caught error (default: writes to *ERROR-OUTPUT*; NIL disables it).
+:ON-ERROR, a function of (condition env), returns a response replacing the
+built-in one."
+  (check-type format (member :html :json :text))
+  (lambda (app)
     (labels ((log-error (condition backtrace env)
                (when logger
                  (handler-case (funcall logger condition backtrace env)
@@ -109,11 +116,4 @@ unwinds and returns the result of calling HANDLE with the condition and it."
                                               (funcall answer responder)
                                               (funcall responder answer))
                               (error (e) (log-error e "" env))))))))))
-              response)))))
-  "The last line of defense: catches any error left unhandled further in, and
-answers 500. :FORMAT is :HTML (default), :JSON or :TEXT. With :DEV-MODE true,
-the body also shows the condition's type, message and backtrace; never enable
-it in production. :LOGGER, a function of (condition backtrace env), is called
-for each caught error (default: writes to *ERROR-OUTPUT*; NIL disables it).
-:ON-ERROR, a function of (condition env), returns a response replacing the
-built-in one.")
+              response))))))

@@ -8,7 +8,7 @@
                 #:verify-jwt
                 #:extract-token
                 #:unauthorized-response)
-  (:export #:*mw-jwk*
+  (:export #:jwk-middleware
            #:jwt-payload))
 (in-package #:lack-mw/jwk)
 
@@ -35,13 +35,15 @@
                               (error () (return-from verify-with-keys nil)))))
             (verify-jwt token public-key alg verification)))))))
 
-(defparameter *mw-jwk*
-  (lambda (app &key keys allow-anon cookie (header-name "Authorization") alg realm verification)
-    (unless keys
-      (error "JWK auth middleware requires options for \"keys\""))
-    (unless alg
-      (error "JWK auth middleware requires options for \"alg\""))
-    (let ((allowed-algs (mapcar #'alg-string alg)))
+(defun jwk-middleware (&key keys allow-anon cookie (header-name "Authorization") alg realm verification)
+  "JWK auth middleware. Verifies a Bearer token (or cookie) against the public JWKs in KEYS
+(a list, or a function of env returning one), and stores the claims in env (see JWT-PAYLOAD)."
+  (unless keys
+    (error "JWK auth middleware requires options for \"keys\""))
+  (unless alg
+    (error "JWK auth middleware requires options for \"alg\""))
+  (let ((allowed-algs (mapcar #'alg-string alg)))
+    (lambda (app)
       (lambda (env)
         (multiple-value-bind (token description)
             (extract-token env header-name cookie)
@@ -59,6 +61,4 @@
                (if ok
                    (funcall app (list* :lack-mw.jwt-payload payload env))
                    (unauthorized-response env realm "invalid_token"
-                                          "token verification failure")))))))))
-  "JWK auth middleware. Verifies a Bearer token (or cookie) against the public JWKs in KEYS
-(a list, or a function of env returning one), and stores the claims in env (see JWT-PAYLOAD).")
+                                          "token verification failure"))))))))))

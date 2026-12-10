@@ -2,8 +2,8 @@
   (:use #:cl)
   (:import-from #:lack-mw/helpers/url
                 #:request-path)
-  (:export #:*mw-trim-trailing-slash*
-           #:*mw-append-trailing-slash*))
+  (:export #:trim-trailing-slash-middleware
+           #:append-trailing-slash-middleware))
 (in-package #:lack-mw/trailing-slash)
 
 (defun last-string (str)
@@ -38,12 +38,12 @@
   (and (not (string= (last-string path) "/"))
        (concatenate 'string path "/")))
 
-(defparameter *mw-trim-trailing-slash*
+(defun trim-trailing-slash-middleware ()
   (lambda (app)
     (lambda (env)
       (redirect-on-not-found app env #'trim-path))))
 
-(defparameter *mw-append-trailing-slash*
+(defun append-trailing-slash-middleware ()
   (lambda (app)
     (lambda (env)
       (redirect-on-not-found app env #'append-path))))

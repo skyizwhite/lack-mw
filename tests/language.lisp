@@ -4,16 +4,16 @@
   (:import-from #:lack/test
                 #:generate-env)
   (:import-from #:lack-mw/language
-                #:*mw-language*
-                #:language))
+                #:language-middleware
+                #:detected-language))
 (in-package #:lack-mw-test/language)
 
 (defparameter *echo-app*
   (lambda (env)
-    `(200 (:content-type "text/plain") (,(language env)))))
+    `(200 (:content-type "text/plain") (,(detected-language env)))))
 
 (defun make-app (&rest options)
-  (apply *mw-language* *echo-app* options))
+  (funcall (apply #'language-middleware options) *echo-app*))
 
 (defun req (app uri &rest headers)
   "Return (values body set-cookie)."
@@ -143,11 +143,11 @@
                "en"))))
 
 (deftest validation
-  (ok (signals (make-app :supported-languages '("fr" "es") :fallback-language "en")))
-  (ok (signals (make-app :lookup-from-path-index -1)))
-  (ok (signals (make-app :supported-languages '())))
-  (ok (signals (make-app :order '(:invalid-detector))))
-  (ok (signals (make-app :cookie-options '(:unknown 1))))
+  (ok (signals (language-middleware :supported-languages '("fr" "es") :fallback-language "en")))
+  (ok (signals (language-middleware :lookup-from-path-index -1)))
+  (ok (signals (language-middleware :supported-languages '())))
+  (ok (signals (language-middleware :order '(:invalid-detector))))
+  (ok (signals (language-middleware :cookie-options '(:unknown 1))))
   (testing "unknown cache types are ignored"
     (multiple-value-bind (body set-cookie)
         (req (make-app :caches '(:test) :supported-languages '("en")) "/?lang=en")

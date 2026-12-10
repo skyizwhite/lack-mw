@@ -12,8 +12,7 @@ By default the `_method` form field is used:
   (:import-from #:ningle)
   (:import-from #:lack)
   (:import-from #:lack-mw
-                #:*mw-method-override*
-                #:with-args))
+                #:method-override-middleware))
 (in-package #:app/main)
 
 (defparameter *raw-app* (make-instance 'ningle:app))
@@ -25,16 +24,16 @@ By default the `_method` form field is used:
 ;; </form>
 (defparameter *app*
   (lack:builder
-    *mw-method-override*
+    (method-override-middleware)
     *raw-app*))
 ```
 
 Other sources:
 
 ```lisp
-(with-args *mw-method-override* :form "custom-input-name")
-(with-args *mw-method-override* :header "X-HTTP-Method-Override")
-(with-args *mw-method-override* :query "_method")   ; POST /posts/1?_method=DELETE
+(method-override-middleware :form "custom-input-name")
+(method-override-middleware :header "X-HTTP-Method-Override")
+(method-override-middleware :query "_method")   ; POST /posts/1?_method=DELETE
 ```
 
 ## Options
@@ -51,4 +50,4 @@ Other sources:
 - The field, header or query parameter used is removed from what the app sees: from `:body-parameters`, from `:headers` (a copy), or from `:query-string`, `:query-parameters` and `:request-uri`.
 - Form: `application/x-www-form-urlencoded` and `multipart/form-data` bodies are parsed with `lack/request`, which caches the parameters in `:body-parameters` and rewinds `:raw-body`, so the app can still read the body. The raw body itself is left as sent (it still contains the field); only the parsed parameters have it removed.
 - Only methods that exist as keywords are accepted (the value is looked up with `find-symbol`, never interned, so clients cannot grow the keyword package). Any method a router routes on exists as a keyword; other values leave the request unchanged.
-- Differences from Hono: Hono takes the `app` and re-dispatches a new request through it (running its middleware again). Here the modified env is passed to the next app instead, so no `app` option is needed. Hono rebuilds the body without the field; here only the parsed parameters change.
+- The modified env is passed to the next app; the request is not re-dispatched through outer middleware.

@@ -9,31 +9,30 @@ This middleware sets security-related response headers, including an optional Co
   (:use #:cl)
   (:import-from #:lack)
   (:import-from #:lack-mw
-                #:with-args
-                #:*mw-secure-headers*
+                #:secure-headers-middleware
                 #:secure-headers-nonce))
 (in-package #:app/main)
 
 (defparameter *app*
   (lack:builder
-    (with-args *mw-secure-headers*
-      :x-frame-options "DENY"
-      :strict-transport-security "max-age=63072000; includeSubDomains; preload"
-      :content-security-policy '(:default-src ("'self'")
-                                 :script-src ("'self'" :nonce)
-                                 :img-src ("'self'" "data:")
-                                 :upgrade-insecure-requests ())
-      :permissions-policy '(:camera nil
-                            :microphone t
-                            :fullscreen ("self")
-                            :payment ("self" "example.com")))
+    (secure-headers-middleware
+     :x-frame-options "DENY"
+     :strict-transport-security "max-age=63072000; includeSubDomains; preload"
+     :content-security-policy '(:default-src ("'self'")
+                                :script-src ("'self'" :nonce)
+                                :img-src ("'self'" "data:")
+                                :upgrade-insecure-requests ())
+     :permissions-policy '(:camera nil
+                           :microphone t
+                           :fullscreen ("self")
+                           :payment ("self" "example.com")))
     (lambda (env)
       `(200 (:content-type "text/html")
             (,(format nil "<script nonce=\"~A\">...</script>"
                       (secure-headers-nonce env)))))))
 ```
 
-Plain `*mw-secure-headers*` sets the default headers listed below.
+Plain `secure-headers-middleware` sets the default headers listed below.
 
 ## Options
 
@@ -67,7 +66,7 @@ The CSP option is a plist of directive keyword to list of sources, for example `
 A source can also be:
 
 - `:nonce`: a random base64 nonce (16 bytes), rendered as `'nonce-...'`. One nonce is made per request and shared by every directive and both CSP headers. Read it with `(secure-headers-nonce env)`, which reads the env key `:lack-mw.secure-headers-nonce`.
-- A function `(lambda (env directive) ...)`: `directive` is the directive keyword. It returns the source string, and can return a plist as a second value, which is added to the env passed to the app. This is the equivalent of Hono's `ctx.set()`.
+- A function `(lambda (env directive) ...)`: `directive` is the directive keyword. It returns the source string, and can return a plist as a second value, which is added to the env passed to the app.
 
 Dynamic sources are resolved before the app is called, so their values are available to the app.
 
@@ -82,7 +81,6 @@ The plist maps a feature keyword (`:camera`, `:sync-xhr`, ...) to:
 
 ## Note
 
-- Ported from Hono's `secureHeaders`. Headers are set after the app runs and replace any value the app set.
-- In Hono, the `NONCE` handler constant becomes the `:nonce` keyword, and `c.get('secureHeadersNonce')` becomes `(secure-headers-nonce env)`.
-- Hono sends an empty `Content-Security-Policy` header when the policy is `{}`. Here an empty plist is the same as `nil`, so no header is sent.
-- The nonce is made with `ironclad:random-data` instead of Web Crypto.
+- Headers are set after the app runs and replace any value the app set.
+- An empty plist is the same as `nil`, so no `Content-Security-Policy` header is sent.
+- The nonce is made with `ironclad:random-data`.

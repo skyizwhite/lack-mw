@@ -1,5 +1,5 @@
 (defsystem "lack-mw"
-  :version "0.4.0"
+  :version "0.5.0"
   :description "Middleware collection for Lack"
   :author "Akira Tempaku"
   :maintainer "Akira Tempaku <paku@skyizwhite.dev>"
@@ -13,4 +13,3 @@
 (register-system-packages "lack-middleware-session"
                           '(#:lack/middleware/session/state/cookie
                             #:lack/middleware/session/store/memory))
-(register-system-packages "lack-middleware-when" '(#:lack/middleware/when))

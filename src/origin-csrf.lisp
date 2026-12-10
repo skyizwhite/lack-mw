@@ -1,8 +1,8 @@
-(defpackage #:lack-mw/csrf
+(defpackage #:lack-mw/origin-csrf
   (:use #:cl)
   (:import-from #:cl-ppcre)
-  (:export #:*mw-csrf*))
-(in-package #:lack-mw/csrf)
+  (:export #:origin-csrf-middleware))
+(in-package #:lack-mw/origin-csrf)
 
 (defparameter +sec-fetch-site-values+ '("same-origin" "same-site" "none" "cross-site"))
 
@@ -35,14 +35,19 @@
              (declare (ignore env))
              (member value option :test #'string=)))))
 
-(defparameter *mw-csrf*
-  (lambda (app &key origin sec-fetch-site)
-    (let ((origin-p (matcher origin
-                             (lambda (value env) (string= value (request-origin env)))))
-          (sec-fetch-site-p (matcher sec-fetch-site
-                                     (lambda (value env)
-                                       (declare (ignore env))
-                                       (string= value "same-origin")))))
+(defun origin-csrf-middleware (&key origin sec-fetch-site)
+  "CSRF protection by the Origin and Sec-Fetch-Site headers. A non-safe request
+whose Content-Type a form can send is rejected with 403 unless either header is
+allowed. Options: :origin (a string, a list of strings, or a function (origin env);
+default: the request URL's origin) and :sec-fetch-site (a string, a list of strings,
+or a function (value env); default: \"same-origin\")."
+  (let ((origin-p (matcher origin
+                           (lambda (value env) (string= value (request-origin env)))))
+        (sec-fetch-site-p (matcher sec-fetch-site
+                                   (lambda (value env)
+                                     (declare (ignore env))
+                                     (string= value "same-origin")))))
+    (lambda (app)
       (lambda (env)
         (let* ((headers (getf env :headers))
                (content-type (or (gethash "content-type" headers)
@@ -59,9 +64,4 @@
                    (not (and req-origin
                              (funcall origin-p req-origin env))))
               (list 403 (list :content-type "text/plain; charset=utf-8") (list "Forbidden"))
-              (funcall app env))))))
-  "CSRF protection by the Origin and Sec-Fetch-Site headers. A non-safe request
-whose Content-Type a form can send is rejected with 403 unless either header is
-allowed. Options: :origin (a string, a list of strings, or a function (origin env);
-default: the request URL's origin) and :sec-fetch-site (a string, a list of strings,
-or a function (value env); default: \"same-origin\").")
+              (funcall app env)))))))

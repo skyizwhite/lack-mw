@@ -1,4 +1,4 @@
-(defpackage #:lack-mw-test/csrf
+(defpackage #:lack-mw-test/origin-csrf
   (:use #:cl
         #:rove)
   (:import-from #:lack)
@@ -10,11 +10,9 @@
   (:import-from #:lack/request
                 #:make-request
                 #:request-body-parameters)
-  (:import-from #:lack-mw/utils
-                #:with-args)
-  (:import-from #:lack-mw/csrf
-                #:*mw-csrf*))
-(in-package #:lack-mw-test/csrf)
+  (:import-from #:lack-mw/origin-csrf
+                #:origin-csrf-middleware))
+(in-package #:lack-mw-test/origin-csrf)
 
 (defvar *called* nil)
 
@@ -26,7 +24,7 @@
 
 (defun post (app uri &key origin sec-fetch-site
                           (content-type "application/x-www-form-urlencoded")
-                          (method :post) (content "name=hono"))
+                          (method :post) (content "name=lisp"))
   "Returns (values status body called-p)."
   (setf *called* nil)
   (testing-app app
@@ -44,7 +42,7 @@
   (and (ppcre:scan "^https://(\\w+\\.)?example\\.com$" origin) t))
 
 (deftest simple-usage
-  (let ((app (lack:builder *mw-csrf* #'post-app)))
+  (let ((app (lack:builder (origin-csrf-middleware) #'post-app)))
     (testing "safe methods are always allowed"
       (dolist (method '(:get :head :options))
         (ok (= (post app "http://localhost/form" :method method :content nil) 200))))
@@ -53,7 +51,7 @@
       (multiple-value-bind (status body)
           (post app "http://localhost/form" :origin "http://localhost")
         (ok (= status 200))
-        (ok (string= body "hono"))))
+        (ok (string= body "lisp"))))
 
     (testing "403 for form content types from cross origin"
       (dolist (ct '("application/x-www-form-urlencoded" "multipart/form-data" "text/plain"
@@ -74,7 +72,7 @@
       (ok (= (post app "http://localhost/form"
                    :origin "http://example.com"
                    :content-type "application/json"
-                   :content "{\"name\":\"hono\"}")
+                   :content "{\"name\":\"lisp\"}")
              200)))
 
     (testing "403 for other unsafe methods"
@@ -92,7 +90,7 @@
 
     (testing "default origin is taken from the Host header, port included"
       (flet ((status (origin)
-               (let ((env (lack/test:generate-env "/form" :method :post :content "name=hono"
+               (let ((env (lack/test:generate-env "/form" :method :post :content "name=lisp"
                                                           :headers `(("host" . "localhost:8080")
                                                                      ("origin" . ,origin)))))
                  (first (funcall app env)))))
@@ -100,14 +98,14 @@
         (ok (= (status "http://localhost") 403))))
     (testing "without a Host header the server name and port are used"
       (let ((env (lack/test:generate-env "http://localhost:8080/form"
-                                         :method :post :content "name=hono"
+                                         :method :post :content "name=lisp"
                                          :headers '(("origin" . "http://localhost:8080")))))
         (remhash "host" (getf env :headers))
         (ok (= (first (funcall app env)) 200))))))
 
 (deftest origin-option
   (testing "string"
-    (let ((app (lack:builder (with-args *mw-csrf* :origin "https://example.com") #'post-app)))
+    (let ((app (lack:builder (origin-csrf-middleware :origin "https://example.com") #'post-app)))
       (ok (= (post app "https://example.com/form" :origin "https://example.com") 200))
       (multiple-value-bind (status body called)
           (post app "https://example.jp/form" :origin "https://example.jp")
@@ -117,33 +115,33 @@
 
   (testing "list"
     (let ((app (lack:builder
-                (with-args *mw-csrf* :origin '("https://example.com" "https://hono.example.com"))
+                (origin-csrf-middleware :origin '("https://example.com" "https://lisp.example.com"))
                 #'post-app)))
-      (ok (= (post app "https://hono.example.com/form" :origin "https://hono.example.com") 200))
+      (ok (= (post app "https://lisp.example.com/form" :origin "https://lisp.example.com") 200))
       (ok (= (post app "https://example.com/form" :origin "https://example.com") 200))
       (ok (= (post app "http://example.jp/form" :origin "http://example.jp") 403))))
 
   (testing "function"
-    (let ((app (lack:builder (with-args *mw-csrf* :origin #'ends-with-example-com-p) #'post-app)))
-      (ok (= (post app "https://hono.example.com/form" :origin "https://hono.example.com") 200))
+    (let ((app (lack:builder (origin-csrf-middleware :origin #'ends-with-example-com-p) #'post-app)))
+      (ok (= (post app "https://lisp.example.com/form" :origin "https://lisp.example.com") 200))
       (ok (= (post app "https://example.com/form" :origin "https://example.com") 200))
-      (ok (= (post app "http://honojs.hono.example.jp/form" :origin "http://example.jp") 403))
+      (ok (= (post app "http://cl.lisp.example.jp/form" :origin "http://example.jp") 403))
       (ok (= (post app "http://example.jp/form" :origin "http://example.jp") 403)))))
 
 (deftest sec-fetch-site-option
   (testing "string"
-    (let ((app (lack:builder (with-args *mw-csrf* :sec-fetch-site "same-origin") #'post-app)))
+    (let ((app (lack:builder (origin-csrf-middleware :sec-fetch-site "same-origin") #'post-app)))
       (ok (= (post app "http://localhost/form" :sec-fetch-site "same-origin") 200))
       (ok (= (post app "http://localhost/form" :sec-fetch-site "cross-site") 403))
       (ok (= (post app "http://localhost/form" :sec-fetch-site "any") 403))))
 
   (testing "default allows same-origin"
-    (let ((app (lack:builder *mw-csrf* #'post-app)))
+    (let ((app (lack:builder (origin-csrf-middleware) #'post-app)))
       (ok (= (post app "http://localhost/form" :sec-fetch-site "same-origin") 200))
       (ok (= (post app "http://localhost/form" :sec-fetch-site "same-site") 403))))
 
   (testing "list"
-    (let ((app (lack:builder (with-args *mw-csrf* :sec-fetch-site '("same-origin" "none"))
+    (let ((app (lack:builder (origin-csrf-middleware :sec-fetch-site '("same-origin" "none"))
                              #'post-app)))
       (ok (= (post app "http://localhost/form" :sec-fetch-site "same-origin") 200))
       (ok (= (post app "http://localhost/form" :sec-fetch-site "none") 200))
@@ -151,11 +149,11 @@
 
   (testing "function"
     (let ((app (lack:builder
-                (with-args *mw-csrf*
-                  :sec-fetch-site (lambda (value env)
-                                    (or (string= value "same-origin")
-                                        (alexandria:starts-with-subseq
-                                         "/webhook/" (getf env :path-info)))))
+                (origin-csrf-middleware
+                 :sec-fetch-site (lambda (value env)
+                                   (or (string= value "same-origin")
+                                       (alexandria:starts-with-subseq
+                                        "/webhook/" (getf env :path-info)))))
                 #'post-app)))
       (ok (= (post app "http://localhost/form" :sec-fetch-site "same-origin") 200))
       (ok (= (post app "http://localhost/webhook/test" :sec-fetch-site "cross-site") 200))

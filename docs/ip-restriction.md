@@ -9,17 +9,16 @@ This middleware limits access to resources based on the client's IP address, usi
   (:use #:cl)
   (:import-from #:lack)
   (:import-from #:lack-mw
-                #:with-args
-                #:*mw-ip-restriction*))
+                #:ip-restriction-middleware))
 (in-package #:app/main)
 
 (defparameter *app*
   (lack:builder
-    (with-args *mw-ip-restriction*
-      ;; Block a specific IP and an entire subnet
-      :deny-list '("192.168.0.5" "10.0.0.0/8")
-      ;; Only allow requests from localhost and a private range
-      :allow-list '("127.0.0.1" "::1" "192.168.1.0/24"))
+    (ip-restriction-middleware
+     ;; Block a specific IP and an entire subnet
+     :deny-list '("192.168.0.5" "10.0.0.0/8")
+     ;; Only allow requests from localhost and a private range
+     :allow-list '("127.0.0.1" "::1" "192.168.1.0/24"))
     (lambda (env)
       (declare (ignore env))
       '(200 (:content-type "text/plain") ("Hello!")))))
@@ -28,13 +27,13 @@ This middleware limits access to resources based on the client's IP address, usi
 Behind a reverse proxy, get the address from a header instead:
 
 ```lisp
-(with-args *mw-ip-restriction*
-  :allow-list '("203.0.113.0/24")
-  :get-ip (lambda (env) (gethash "x-real-ip" (getf env :headers)))
-  :on-error (lambda (remote env)
-              (declare (ignore env))
-              `(403 (:content-type "text/plain")
-                    (,(format nil "Access denied for ~a" (getf remote :addr))))))
+(ip-restriction-middleware
+ :allow-list '("203.0.113.0/24")
+ :get-ip (lambda (env) (gethash "x-real-ip" (getf env :headers)))
+ :on-error (lambda (remote env)
+             (declare (ignore env))
+             `(403 (:content-type "text/plain")
+                   (,(format nil "Access denied for ~a" (getf remote :addr))))))
 ```
 
 ## Rules
@@ -63,6 +62,6 @@ IPv4-mapped IPv6 addresses (`::ffff:127.0.0.1`, `::ffff:7f00:1`) are matched aga
 
 ## Notes
 
-- Hono takes `getIP` as a required argument (usually `getConnInfo`); here it is the `:get-ip` option defaulting to Lack's `:remote-addr`. It returns a plain string; the address type is always inferred from it.
-- A missing/empty address or an address that cannot be parsed (e.g. `999.999.999.999`, `1234:::5678`, a zone id on a non link-local address) is always rejected with `403 Forbidden`, without calling `:on-error` (same as Hono).
-- Hono throws an `HTTPException`; here the `403` response is returned directly.
+- The client address comes from the `:get-ip` option, which defaults to Lack's `:remote-addr`. It returns a plain string; the address type is always inferred from it.
+- A missing/empty address or an address that cannot be parsed (e.g. `999.999.999.999`, `1234:::5678`, a zone id on a non link-local address) is always rejected with `403 Forbidden`, without calling `:on-error`.
+- The `403` response is returned directly; no condition is signalled.

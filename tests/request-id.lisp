@@ -6,10 +6,8 @@
                 #:testing-app
                 #:request)
   (:import-from #:cl-ppcre)
-  (:import-from #:lack-mw/utils
-                #:with-args)
   (:import-from #:lack-mw/request-id
-                #:*mw-request-id*
+                #:request-id-middleware
                 #:request-id
                 #:generate-uuid))
 (in-package #:lack-mw-test/request-id)
@@ -24,7 +22,7 @@
   `(200 (:content-type "text/plain") (,(or (request-id env) "No Request ID"))))
 
 (defun app (&rest args)
-  (lack:builder (apply #'with-args *mw-request-id* args) #'raw-app))
+  (lack:builder (apply #'request-id-middleware args) #'raw-app))
 
 (deftest request-id
   (testing "should return random request id"
@@ -38,10 +36,10 @@
   (testing "should return custom request id"
     (testing-app (app)
       (multiple-value-bind (body status headers)
-          (request "/" :headers '(("x-request-id" . "hono-is-hot")))
+          (request "/" :headers '(("x-request-id" . "lisp-is-cool")))
         (ok (eql status 200))
-        (ok (string= (gethash "x-request-id" headers) "hono-is-hot"))
-        (ok (string= body "hono-is-hot")))))
+        (ok (string= (gethash "x-request-id" headers) "lisp-is-cool"))
+        (ok (string= body "lisp-is-cool")))))
 
   (testing "should return custom request id with all valid characters"
     (let ((valid "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_="))
@@ -61,21 +59,21 @@
         (ok (uuid-p body)))))
 
   (testing "custom generator"
-    (testing-app (app :generator (lambda (env) (declare (ignore env)) "HonoIsWebFramework"))
+    (testing-app (app :generator (lambda (env) (declare (ignore env)) "LispIsCool"))
       (multiple-value-bind (body status headers) (request "/")
         (ok (eql status 200))
-        (ok (string= (gethash "x-request-id" headers) "HonoIsWebFramework"))
-        (ok (string= body "HonoIsWebFramework"))))
+        (ok (string= (gethash "x-request-id" headers) "LispIsCool"))
+        (ok (string= body "LispIsCool"))))
     (testing-app (app :generator (lambda (env)
                                    (let* ((h (getf env :headers))
-                                          (a (gethash "hono-request-id" h))
-                                          (b (gethash "ohno-request-id" h)))
+                                          (a (gethash "lisp-request-id" h))
+                                          (b (gethash "clos-request-id" h)))
                                      (if (and a b)
                                          (concatenate 'string a b)
                                          (generate-uuid)))))
       (multiple-value-bind (body status headers)
-          (request "/" :headers '(("hono-request-id" . "Hello")
-                                  ("ohno-request-id" . "World")))
+          (request "/" :headers '(("lisp-request-id" . "Hello")
+                                  ("clos-request-id" . "World")))
         (ok (eql status 200))
         (ok (string= (gethash "x-request-id" headers) "HelloWorld"))
         (ok (string= body "HelloWorld")))))
@@ -102,13 +100,13 @@
           (ok (string= body s256))))))
 
   (testing "custom header"
-    (testing-app (app :header-name "Hono-Request-Id")
+    (testing-app (app :header-name "Lisp-Request-Id")
       (multiple-value-bind (body status headers)
-          (request "/" :headers '(("hono-request-id" . "hono-is-hot")))
+          (request "/" :headers '(("lisp-request-id" . "lisp-is-cool")))
         (ok (eql status 200))
-        (ok (string= (gethash "hono-request-id" headers) "hono-is-hot"))
+        (ok (string= (gethash "lisp-request-id" headers) "lisp-is-cool"))
         (ok (null (gethash "x-request-id" headers)))
-        (ok (string= body "hono-is-hot"))))
+        (ok (string= body "lisp-is-cool"))))
     (testing-app (app :header-name "")
       (multiple-value-bind (body status headers) (request "/")
         (ok (eql status 200))

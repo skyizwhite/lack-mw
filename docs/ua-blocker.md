@@ -2,8 +2,6 @@
 
 This middleware blocks requests by their User-Agent header, answering `403 Forbidden`. It also comes with lists of known AI bots and a robots.txt that disallows them, sourced from [ai.robots.txt](https://github.com/ai-robots-txt/ai.robots.txt).
 
-Ported from [@hono/ua-blocker](https://github.com/honojs/middleware/tree/main/packages/ua-blocker).
-
 ## Usage
 
 Block a custom list of user agents:
@@ -13,15 +11,14 @@ Block a custom list of user agents:
   (:use #:cl)
   (:import-from #:lack)
   (:import-from #:lack-mw
-                #:with-args
-                #:*mw-ua-blocker*))
+                #:ua-blocker-middleware))
 (in-package #:app/main)
 
 (defparameter *app*
   (lack:builder
-   (with-args *mw-ua-blocker* :blocklist '("ForbiddenBot" "Not You"))
+   (ua-blocker-middleware :blocklist '("ForbiddenBot" "Not You"))
    ;; or a regex matching the UPPERCASE User-Agent:
-   ;; (with-args *mw-ua-blocker* :blocklist "(FORBIDDENBOT|NOT YOU)")
+   ;; (ua-blocker-middleware :blocklist "(FORBIDDENBOT|NOT YOU)")
    (lambda (env)
      (declare (ignore env))
      '(200 (:content-type "text/plain") ("Hello World")))))
@@ -31,7 +28,7 @@ Block all known AI bots:
 
 ```lisp
 (lack:builder
- (with-args *mw-ua-blocker* :blocklist +ai-bots+)
+ (ua-blocker-middleware :blocklist +ai-bots+)
  *raw-app*)
 ```
 
@@ -39,8 +36,8 @@ Block only the bots known not to respect robots.txt, and serve a robots.txt for 
 
 ```lisp
 (lack:builder
- (with-args *mw-ua-blocker* :blocklist +non-respecting-ai-bots+)
- *mw-ai-robots-txt*
+ (ua-blocker-middleware :blocklist +non-respecting-ai-bots+)
+ (ai-robots-txt-middleware)
  *raw-app*)
 ```
 
@@ -59,7 +56,7 @@ Extend the robots.txt with your own rules:
 
 ## API
 
-### `*mw-ua-blocker*`
+### `ua-blocker-middleware`
 
 | Option | Default | Description |
 |---|---|---|
@@ -67,7 +64,7 @@ Extend the robots.txt with your own rules:
 
 A request without a User-Agent header is let through.
 
-### `*mw-ai-robots-txt*`
+### `ai-robots-txt-middleware`
 
 Serves `+ai-robots-txt+` as `text/plain`.
 
@@ -83,8 +80,8 @@ Serves `+ai-robots-txt+` as `text/plain`.
 
 ## Note
 
-- Hono exports the AI bot lists as regexes. Here they are lists of strings, matched literally, so a `.` in a name such as `bigsur.ai` is not a wildcard.
-- Hono's `useAiRobotsTxt()` is a handler mounted on a path. Here `*mw-ai-robots-txt*` is a middleware that answers on `:path` and passes every other request through.
+- The AI bot lists are lists of strings, matched literally, so a `.` in a name such as `bigsur.ai` is not a wildcard.
+- `ai-robots-txt-middleware` is a middleware that answers on `:path` and passes every other request through.
 - `src/ua-blocker/ai-bots.lisp` is generated from ai.robots.txt's `robots.json`. To update it:
 
   ```sh

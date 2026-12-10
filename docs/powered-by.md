@@ -9,14 +9,13 @@ This middleware sets the `X-Powered-By` response header.
   (:use #:cl)
   (:import-from #:lack)
   (:import-from #:lack-mw
-                #:with-args
-                #:*mw-powered-by*))
+                #:powered-by-middleware))
 (in-package #:app/main)
 
 (defparameter *app*
   (lack:builder
-    *mw-powered-by*                                  ; X-Powered-By: Lack
-    ;; or: (with-args *mw-powered-by* :server-name "My Server")
+    (powered-by-middleware)                                  ; X-Powered-By: Lack
+    ;; or: (powered-by-middleware :server-name "My Server")
     (lambda (env)
       (declare (ignore env))
       '(200 (:content-type "text/plain") ("Hello")))))
@@ -30,5 +29,5 @@ This middleware sets the `X-Powered-By` response header.
 
 ## Note
 
-- Ported from Hono's `poweredBy`. Any existing `X-Powered-By` header in the response is replaced, so stacking the middleware never duplicates the value.
-- Hono's default value is `"Hono"`. Here it is `"Lack"`.
+- Any existing `X-Powered-By` header in the response is replaced, so stacking the middleware never duplicates the value.
+- The default value is `"Lack"`.

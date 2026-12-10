@@ -9,39 +9,38 @@ This middleware adds the CORS (Cross-Origin Resource Sharing) headers to respons
   (:use #:cl)
   (:import-from #:lack)
   (:import-from #:lack-mw
-                #:*mw-cors*
-                #:with-args))
+                #:cors-middleware))
 (in-package #:app/main)
 
 (defparameter *app*
   (lack:builder
-    (with-args *mw-cors*
-      :origin "http://example.com"
-      :allow-headers '("X-Custom-Header" "Upgrade-Insecure-Requests")
-      :allow-methods '("POST" "GET" "OPTIONS")
-      :expose-headers '("Content-Length" "X-Kuma-Revision")
-      :max-age 600
-      :credentials t)
+    (cors-middleware
+     :origin "http://example.com"
+     :allow-headers '("X-Custom-Header" "Upgrade-Insecure-Requests")
+     :allow-methods '("POST" "GET" "OPTIONS")
+     :expose-headers '("Content-Length" "X-Kuma-Revision")
+     :max-age 600
+     :credentials t)
     (lambda (env)
       (declare (ignore env))
       '(200 (:content-type "application/json") ("{\"success\":true}")))))
 ```
 
-With all defaults (`Access-Control-Allow-Origin: *`), pass `*mw-cors*` as is:
+With all defaults (`Access-Control-Allow-Origin: *`), call it without arguments:
 
 ```lisp
-(lack:builder *mw-cors* *raw-app*)
+(lack:builder (cors-middleware) *raw-app*)
 ```
 
 An origin can be chosen per request by a function:
 
 ```lisp
-(with-args *mw-cors*
-  :origin (lambda (origin env)
-            (declare (ignore env))
-            (if (alexandria:ends-with-subseq ".example.com" origin)
-                origin
-                "http://example.com")))
+(cors-middleware
+ :origin (lambda (origin env)
+           (declare (ignore env))
+           (if (alexandria:ends-with-subseq ".example.com" origin)
+               origin
+               "http://example.com")))
 ```
 
 ## Options
@@ -59,6 +58,6 @@ An origin can be chosen per request by a function:
 
 - A preflight request is answered with `204` and never reaches the app.
 - When `:origin` is not `"*"`, `Origin` is added to the response's `Vary` header (appended to an existing `Vary`, and not twice). `Access-Control-Request-Headers` is added to `Vary` on preflight when `Access-Control-Allow-Headers` is sent.
-- The CORS headers overwrite headers of the same name set by the app, as in Hono.
+- The CORS headers overwrite headers of the same name set by the app.
 - `:origin "*"` with `:credentials t` always sends `*`, never the reflected origin (browsers reject that combination, so it fails closed).
-- Differences from Hono: functions may not return promises (plain values only). Hono's preflight answer carries headers set on the context by earlier middleware; in Lack, outer middleware post-process the 204 response instead.
+- Outer middleware see the 204 preflight response like any other response and can post-process it.

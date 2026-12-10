@@ -1,7 +1,7 @@
 (defpackage #:lack-mw/ip-restriction
   (:use #:cl)
   (:import-from #:cl-ppcre)
-  (:export #:*mw-ip-restriction*))
+  (:export #:ip-restriction-middleware))
 (in-package #:lack-mw/ip-restriction)
 
 ;;; IP address parsing
@@ -16,7 +16,7 @@
    "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])$"))
 
 (defun address-type (addr)
-  "Return :ipv4, :ipv6 or NIL (like Hono's distinctRemoteAddr)."
+  "Return :ipv4, :ipv6 or NIL."
   (cond ((ppcre:scan +ipv4-scanner+ addr) :ipv4)
         ((find #\: addr) :ipv6)))
 
@@ -156,12 +156,18 @@
 (defun forbidden ()
   (list 403 (list :content-type "text/plain; charset=UTF-8") (list "Forbidden")))
 
-(defparameter *mw-ip-restriction*
-  (lambda (app &key deny-list allow-list
-                 (get-ip (lambda (env) (getf env :remote-addr)))
-                 on-error)
-    (let ((deny-matcher (build-matcher deny-list))
-          (allow-matcher (build-matcher allow-list)))
+(defun ip-restriction-middleware (&key deny-list allow-list
+                                    (get-ip (lambda (env) (getf env :remote-addr)))
+                                    on-error)
+  "IP restriction middleware. Rejects requests by remote address using
+:DENY-LIST and :ALLOW-LIST. Each rule is a static IPv4/IPv6 address, a CIDR
+range, \"*\", or a function taking (:addr ADDR :type TYPE) and returning a
+generalized boolean. :GET-IP is a function of ENV returning the client address
+(default: :remote-addr). :ON-ERROR is a function of (REMOTE ENV) returning the
+response for a rejected request (default: 403 \"Forbidden\")."
+  (let ((deny-matcher (build-matcher deny-list))
+        (allow-matcher (build-matcher allow-list)))
+    (lambda (app)
       (flet ((reject (addr type env)
                (if on-error
                    (funcall on-error (list :addr addr :type type) env)
@@ -181,10 +187,4 @@
                   (ecase decision
                     (:allow (funcall app env))
                     (:deny (reject addr type env))
-                    (:invalid (forbidden))))))))))
-  "IP restriction middleware. Rejects requests by remote address using
-:DENY-LIST and :ALLOW-LIST. Each rule is a static IPv4/IPv6 address, a CIDR
-range, \"*\", or a function taking (:addr ADDR :type TYPE) and returning a
-generalized boolean. :GET-IP is a function of ENV returning the client address
-(default: :remote-addr). :ON-ERROR is a function of (REMOTE ENV) returning the
-response for a rejected request (default: 403 \"Forbidden\").")
+                    (:invalid (forbidden)))))))))))

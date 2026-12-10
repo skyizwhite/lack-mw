@@ -3,13 +3,13 @@
   (:import-from #:lack/util
                 #:funcall-with-cb)
   (:import-from #:ironclad)
-  (:export #:*mw-request-id*
+  (:export #:request-id-middleware
            #:request-id
            #:generate-uuid))
 (in-package #:lack-mw/request-id)
 
 (defun request-id (env)
-  "Return the request id assigned by *mw-request-id*."
+  "Return the request id assigned by request-id-middleware."
   (getf env :lack-mw.request-id))
 
 (defun generate-uuid ()
@@ -27,13 +27,15 @@
   (or (char<= #\a c #\z) (char<= #\A c #\Z) (char<= #\0 c #\9)
       (member c '(#\_ #\- #\=))))
 
-(defparameter *mw-request-id*
-  (lambda (app &key (limit-length 255)
-                 (header-name "X-Request-Id")
-                 (generator (lambda (env)
-                              (declare (ignore env))
-                              (generate-uuid))))
-    (let ((header-name (and header-name (string/= header-name "") header-name)))
+(defun request-id-middleware (&key (limit-length 255)
+                                (header-name "X-Request-Id")
+                                (generator (lambda (env)
+                                             (declare (ignore env))
+                                             (generate-uuid))))
+  "Middleware that assigns a request id.
+The id is available downstream via (request-id env) and is sent back in the response header."
+  (let ((header-name (and header-name (string/= header-name "") header-name)))
+    (lambda (app)
       (lambda (env)
         (let ((req-id (and header-name
                            (getf env :headers)
@@ -47,7 +49,7 @@
            app (list* :lack-mw.request-id req-id env)
            (lambda (res)
              (destructuring-bind (status headers &rest body) res
-               ;; like Hono's c.header() before next(): the app may override it
+               ;; the app may override it
                (if (or (null header-name)
                        (loop for (k) on headers by #'cddr
                              thereis (string-equal k header-name)))
@@ -56,6 +58,4 @@
                           (append headers
                                   (list (intern (string-upcase header-name) :keyword)
                                         req-id))
-                          body)))))))))
-  "Middleware that assigns a request id (port of Hono's requestId).
-The id is available downstream via (request-id env) and is sent back in the response header.")
+                          body))))))))))

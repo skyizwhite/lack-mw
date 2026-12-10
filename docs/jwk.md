@@ -9,9 +9,8 @@ This middleware verifies a JWT against a set of public JSON Web Keys, selected b
   (:use #:cl)
   (:import-from #:lack)
   (:import-from #:lack-mw
-                #:*mw-jwk*
-                #:jwt-payload
-                #:with-args))
+                #:jwk-middleware
+                #:jwt-payload))
 (in-package #:app/main)
 
 (defparameter *keys*
@@ -19,7 +18,7 @@ This middleware verifies a JWT against a set of public JSON Web Keys, selected b
 
 (defparameter *app*
   (lack:builder
-    (with-args *mw-jwk* :keys *keys* :alg '("RS256"))
+    (jwk-middleware :keys *keys* :alg '("RS256"))
     (lambda (env)
       `(200 (:content-type "text/plain")
             (,(format nil "~S" (jwt-payload env)))))))
@@ -28,11 +27,11 @@ This middleware verifies a JWT against a set of public JSON Web Keys, selected b
 To use keys from a JWKS endpoint, pass a function that returns them (fetch and cache them with the HTTP client of your choice):
 
 ```lisp
-(with-args *mw-jwk*
-  :keys (lambda (env)
-          (declare (ignore env))
-          (gethash "keys" (yason:parse (fetch-jwks-cached))))
-  :alg '("RS256" "ES256"))
+(jwk-middleware
+ :keys (lambda (env)
+         (declare (ignore env))
+         (gethash "keys" (yason:parse (fetch-jwks-cached))))
+ :alg '("RS256" "ES256"))
 ```
 
 ## Options
@@ -53,6 +52,5 @@ Errors and the payload accessor (`jwt-payload`, env key `:lack-mw.jwt-payload`) 
 
 ## Notes
 
-- Ported from Hono's `jwk`.
 - `jwks_uri` (and the `init` fetch options) is not supported, since it needs an HTTP client dependency. Use a `:keys` function instead.
-- Errors signalled by a `:keys` function are not caught (Hono rethrows plain `Error`s too).
+- Errors signalled by a `:keys` function are not caught.

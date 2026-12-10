@@ -6,10 +6,8 @@
                 #:testing-app
                 #:request
                 #:generate-env)
-  (:import-from #:lack-mw/utils
-                #:with-args)
   (:import-from #:lack-mw/cache-control
-                #:*mw-cache-control*))
+                #:cache-control-middleware))
 (in-package #:lack-mw-test/cache-control)
 
 (defparameter *immutable* "public, max-age=31536000, immutable")
@@ -31,14 +29,14 @@
 
 (deftest cache-control
   (testing "no rules, no default: nothing set"
-    (testing-app (lack:builder *mw-cache-control* #'app)
+    (testing-app (lack:builder (cache-control-middleware) #'app)
       (ok (null (cache-control-of "/")))))
 
   (testing "koya"
     (testing-app (lack:builder
-                  (with-args *mw-cache-control*
-                    :rules `(("/assets/" ,*immutable* :status (200)))
-                    :default "no-store")
+                  (cache-control-middleware
+                   :rules `(("/assets/" ,*immutable* :status (200)))
+                   :default "no-store")
                   #'app)
       (ok (string= (cache-control-of "/assets/app.css?v=1") *immutable*))
       (ok (string= (cache-control-of "/assets/missing.css") "no-store"))
@@ -51,13 +49,13 @@
              (or (uiop:string-prefix-p "v=" (or (getf env :query-string) ""))
                  (uiop:string-prefix-p "/assets/fonts/" (getf env :path-info)))))
       (testing-app (lack:builder
-                    (with-args *mw-cache-control*
-                      :rules `((,(lambda (env res)
-                                   (and (uiop:string-prefix-p "/assets/" (getf env :path-info))
-                                        (versioned-p env res)))
-                                ,*immutable* :status (200 304))
-                               ("/assets/" ,*revalidate* :status (200 304)))
-                      :override t)
+                    (cache-control-middleware
+                     :rules `((,(lambda (env res)
+                                  (and (uiop:string-prefix-p "/assets/" (getf env :path-info))
+                                       (versioned-p env res)))
+                               ,*immutable* :status (200 304))
+                              ("/assets/" ,*revalidate* :status (200 304)))
+                     :override t)
                     #'app)
         (ok (string= (cache-control-of "/assets/app.css?v=1") *immutable*))
         (ok (string= (cache-control-of "/assets/fonts/a.woff2") *immutable*))
@@ -69,13 +67,13 @@
 
   (testing "first match wins, value functions"
     (testing-app (lack:builder
-                  (with-args *mw-cache-control*
-                    :rules (list (list "/a" (lambda (env res)
-                                              (declare (ignore env))
-                                              (format nil "max-age=~a" (first res))))
-                                 (list "/a" "never")
-                                 (list "/b" nil))
-                    :default (constantly "fallback"))
+                  (cache-control-middleware
+                   :rules (list (list "/a" (lambda (env res)
+                                             (declare (ignore env))
+                                             (format nil "max-age=~a" (first res))))
+                                (list "/a" "never")
+                                (list "/b" nil))
+                   :default (constantly "fallback"))
                   #'app)
       (ok (string= (cache-control-of "/a") "max-age=200"))
       (ok (null (cache-control-of "/b")))
@@ -83,18 +81,17 @@
 
   (testing "override replaces the app's value"
     (testing-app (lack:builder
-                  (with-args *mw-cache-control* :default "no-store" :override t)
+                  (cache-control-middleware :default "no-store" :override t)
                   #'app)
       (multiple-value-bind (body status headers) (request "/media/a.png")
         (declare (ignore body status))
         (ok (string= (gethash "cache-control" headers) "no-store")))))
 
   (testing "delayed responses"
-    (let ((mw (funcall *mw-cache-control*
+    (let ((mw (funcall (cache-control-middleware :default "no-store")
                        (lambda (env)
                          (declare (ignore env))
-                         (lambda (responder) (funcall responder '(200 ()))))
-                       :default "no-store"))
+                         (lambda (responder) (funcall responder '(200 ()))))))
           res)
       (funcall (funcall mw (generate-env "/")) (lambda (r) (setf res r)))
       (ok (equal res '(200 (:cache-control "no-store")))))))

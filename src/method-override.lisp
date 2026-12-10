@@ -9,7 +9,7 @@
                 #:request-body-parameters)
   (:import-from #:lack-mw/helpers/url
                 #:request-path)
-  (:export #:*mw-method-override*))
+  (:export #:method-override-middleware))
 (in-package #:lack-mw/method-override)
 
 (defun method-keyword (name)
@@ -57,15 +57,15 @@
                :request-uri (format nil "~a~@[?~a~]" path new-query)
                env)))))
 
-(defparameter *mw-method-override*
-  (lambda (app &key form header query)
+(defun method-override-middleware (&key form header query)
+  "Overrides the request method (except for GET) by a form field (:form, default
+\"_method\"), a header (:header) or a query parameter (:query). The field,
+header or parameter used is removed from what the app sees."
+  (lambda (app)
     (lambda (env)
       (funcall app
                (or (and (not (eq (getf env :request-method) :get))
                         (cond (header (override-by-header env header))
                               (query (override-by-query env query))
                               (t (override-by-form env (or form "_method")))))
-                   env))))
-  "Overrides the request method (except for GET) by a form field (:form, default
-\"_method\"), a header (:header) or a query parameter (:query). The field,
-header or parameter used is removed from what the app sees.")
+                   env)))))

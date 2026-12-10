@@ -3,7 +3,7 @@
   (:import-from #:ironclad)
   (:import-from #:babel)
   (:import-from #:cl-ppcre)
-  (:export #:*mw-bearer-auth*
+  (:export #:bearer-auth-middleware
            #:timing-safe-equal))
 (in-package #:lack-mw/bearer-auth)
 
@@ -104,24 +104,26 @@
         `(,status (:www-authenticate ,header :content-type "application/json")
                   (,(to-json message))))))
 
-(defparameter *mw-bearer-auth*
-  (lambda (app &key (token nil token-p)
-                 verify-token
-                 (realm "")
-                 (prefix "Bearer")
-                 (header-name "Authorization")
-                 hash-function
-                 no-authentication-header
-                 no-authentication-header-message
-                 invalid-authentication-header
-                 invalid-authentication-header-message
-                 invalid-token
-                 invalid-token-message)
-    (unless (or token-p verify-token)
-      (error "bearer auth middleware requires options for \"token\" or \"verifyToken\""))
-    (let* ((realm (ppcre:regex-replace-all "\"" (or realm "") "\\\""))
-           (www-prefix (if (string= prefix "") "" (format nil "~A " prefix)))
-           (tokens (remove nil (if (listp token) token (list token)))))
+(defun bearer-auth-middleware (&key (token nil token-p)
+                                 verify-token
+                                 (realm "")
+                                 (prefix "Bearer")
+                                 (header-name "Authorization")
+                                 hash-function
+                                 no-authentication-header
+                                 no-authentication-header-message
+                                 invalid-authentication-header
+                                 invalid-authentication-header-message
+                                 invalid-token
+                                 invalid-token-message)
+  "Bearer auth middleware. Accepts requests whose Authorization header carries one of TOKEN
+(a string or a list of strings), or a token accepted by VERIFY-TOKEN (function token env -> bool)."
+  (unless (or token-p verify-token)
+    (error "bearer auth middleware requires options for \"token\" or \"verifyToken\""))
+  (let* ((realm (ppcre:regex-replace-all "\"" (or realm "") "\\\""))
+         (www-prefix (if (string= prefix "") "" (format nil "~A " prefix)))
+         (tokens (remove nil (if (listp token) token (list token)))))
+    (lambda (app)
       (lambda (env)
         (let ((header-token (let ((headers (getf env :headers)))
                               (and headers (gethash (string-downcase header-name) headers)))))
@@ -158,6 +160,4 @@
                                        (format nil "~Aerror=\"invalid_token\"" www-prefix))
                                    (or (getf invalid-token :message)
                                        invalid-token-message
-                                       "Unauthorized"))))))))))
-  "Bearer auth middleware. Accepts requests whose Authorization header carries one of TOKEN
-(a string or a list of strings), or a token accepted by VERIFY-TOKEN (function token env -> bool).")
+                                       "Unauthorized")))))))))))

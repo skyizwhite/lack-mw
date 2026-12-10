@@ -9,13 +9,12 @@ This middleware provides Bearer authentication: requests are accepted only when 
   (:use #:cl)
   (:import-from #:lack)
   (:import-from #:lack-mw
-                #:*mw-bearer-auth*
-                #:with-args))
+                #:bearer-auth-middleware))
 (in-package #:app/main)
 
 (defparameter *app*
   (lack:builder
-    (with-args *mw-bearer-auth* :token "honoishot")
+    (bearer-auth-middleware :token "lispiscool")
     (lambda (env)
       (declare (ignore env))
       '(200 (:content-type "text/plain") ("You are authorized")))))
@@ -24,10 +23,10 @@ This middleware provides Bearer authentication: requests are accepted only when 
 Validating tokens dynamically:
 
 ```lisp
-(with-args *mw-bearer-auth*
-  :verify-token (lambda (token env)
-                  (declare (ignore env))
-                  (valid-token-p token)))
+(bearer-auth-middleware
+ :verify-token (lambda (token env)
+                 (declare (ignore env))
+                 (valid-token-p token)))
 ```
 
 ## Options
@@ -43,7 +42,7 @@ Validating tokens dynamically:
 | `:no-authentication-header` | `(:www-authenticate-header "Bearer realm=\"\"" :message "Unauthorized")` | Response options (plist) when the header is missing. Status 401. |
 | `:invalid-authentication-header` | `(:www-authenticate-header "Bearer error=\"invalid_request\"" :message "Bad Request")` | Response options when the header is malformed. Status 400. |
 | `:invalid-token` | `(:www-authenticate-header "Bearer error=\"invalid_token\"" :message "Unauthorized")` | Response options when the token does not match. Status 401. |
-| `:no-authentication-header-message`, `:invalid-authentication-header-message`, `:invalid-token-message` | - | Deprecated in Hono; same as the `:message` of the options above. |
+| `:no-authentication-header-message`, `:invalid-authentication-header-message`, `:invalid-token-message` | - | Deprecated; same as the `:message` of the options above. |
 
 `:www-authenticate-header` may be a string (used as-is), an object (a plist, alist or hash-table rendered as `<prefix> key="value",...`), or a function of `env` returning either.
 `:message` may be a string (sent as `text/plain`), an object (plist, alist or hash-table, sent as `application/json`), or a function of `env` returning either.
@@ -52,5 +51,5 @@ Validating tokens dynamically:
 
 ## Notes
 
-- Ported from Hono's `bearerAuth`. Hono throws `HTTPException`; here the error response is returned directly.
+- The error response is returned directly; no condition is signalled.
 - JSON for object messages is produced by a small built-in encoder (keyword keys are downcased; `t` -> `true`, `nil`/`:null` -> `null`, `:false` -> `false`, vectors -> arrays).
