@@ -9,14 +9,14 @@
                 #:oauth-error
                 #:fetch-json
                 #:query-string)
-  (:export #:*mw-github-auth*
+  (:export #:*github-auth-middleware*
            #:github-user))
 (in-package #:lack-mw/oauth-providers/github)
 
 (defparameter +user-agent+ "lack-mw")
 
 (defun github-user (env)
-  "The GitHub user signed in with *MW-GITHUB-AUTH*, as a hash table of the API's JSON,
+  "The GitHub user signed in with *GITHUB-AUTH-MIDDLEWARE*, as a hash table of the API's JSON,
 its \"email\" set to the primary address."
   (getf env :lack-mw.github-user))
 
@@ -84,7 +84,7 @@ its \"email\" set to the primary address."
     (setf (gethash "email" user) (primary-email token))
     (list* :user user result)))
 
-(defparameter *mw-github-auth*
+(defparameter *github-auth-middleware*
   (lambda (app &key client-id client-secret scope oauth-app redirect-uri)
     (oauth-middleware
      app

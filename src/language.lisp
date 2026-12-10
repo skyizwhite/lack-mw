@@ -7,12 +7,12 @@
   (:import-from #:lack-mw/helpers/cookie
                 #:parse-cookie
                 #:serialize-cookie)
-  (:export #:*mw-language*
-           #:language))
+  (:export #:*language-middleware*
+           #:detected-language))
 (in-package #:lack-mw/language)
 
-(defun language (env)
-  "Return the language detected by *MW-LANGUAGE* for this request."
+(defun detected-language (env)
+  "Return the language detected by *LANGUAGE-MIDDLEWARE* for this request."
   (getf env :lack-mw.language))
 
 (defparameter +detectors+ '(:querystring :cookie :header :path))
@@ -143,7 +143,7 @@
 (defun add-header (res key value)
   (list* (first res) (append (second res) (list key value)) (cddr res)))
 
-(defparameter *mw-language*
+(defparameter *language-middleware*
   (lambda (app &key (order '(:querystring :cookie :header))
                  (lookup-query-string "lang")
                  (lookup-cookie "language")

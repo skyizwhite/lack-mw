@@ -1,6 +1,6 @@
 # cache-control middleware
 
-This middleware sets a `Cache-Control` header on responses from an ordered list of rules. The first rule that matches wins; an optional default covers everything else. It has no Hono equivalent.
+This middleware sets a `Cache-Control` header on responses from an ordered list of rules. The first rule that matches wins; an optional default covers everything else.
 
 ## Usage
 
@@ -17,13 +17,13 @@ Immutable versioned assets, `no-store` for everything else, and keep what the ap
   (:use #:cl)
   (:import-from #:lack)
   (:import-from #:lack-mw
-                #:*mw-cache-control*
-                #:with-args))
+                #:*cache-control-middleware*
+                #:with-mw-args))
 (in-package #:app/main)
 
 (defparameter *app*
   (lack:builder
-    (with-args *mw-cache-control*
+    (with-mw-args *cache-control-middleware*
       :rules '(("/assets/" "public, max-age=31536000, immutable" :status (200)))
       :default "no-store")
     (:static :path "/assets/" :root #p"assets/")
@@ -43,7 +43,7 @@ Assets only: immutable when the URL is versioned (`?v=...` or a font), revalidat
 
 (defparameter *app*
   (lack:builder
-    (with-args *mw-cache-control*
+    (with-mw-args *cache-control-middleware*
       :rules '((versioned-asset-p "public, max-age=31536000, immutable" :status (200 304))
                ("/assets/" "public, max-age=0, must-revalidate" :status (200 304)))
       :override t)

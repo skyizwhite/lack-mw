@@ -9,7 +9,7 @@
                 #:request-body-parameters)
   (:import-from #:lack-mw/helpers/url
                 #:request-path)
-  (:export #:*mw-method-override*))
+  (:export #:*method-override-middleware*))
 (in-package #:lack-mw/method-override)
 
 (defun method-keyword (name)
@@ -57,7 +57,7 @@
                :request-uri (format nil "~a~@[?~a~]" path new-query)
                env)))))
 
-(defparameter *mw-method-override*
+(defparameter *method-override-middleware*
   (lambda (app &key form header query)
     (lambda (env)
       (funcall app

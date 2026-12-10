@@ -2,7 +2,7 @@
 
 Social login with OAuth 2.0. A provider's middleware redirects a request without a `code` to the provider's sign-in page, with a `state` kept in a cookie. Back with a `code`, it checks the state, fetches the token and the user, puts them in env and calls the app.
 
-Ported from [@hono/oauth-providers](https://github.com/honojs/middleware/tree/main/packages/oauth-providers). Providers: GitHub and Google.
+Providers: GitHub and Google.
 
 These middlewares need an HTTP client (dexador, and so OpenSSL through cl+ssl), so they are not re-exported from `lack-mw`. Import them from their own packages.
 
@@ -13,16 +13,16 @@ These middlewares need an HTTP client (dexador, and so OpenSSL through cl+ssl), 
   (:use #:cl)
   (:import-from #:lack)
   (:import-from #:lack-mw
-                #:with-args
-                #:*mw-mount*)
+                #:with-mw-args
+                #:*mount-middleware*)
   (:import-from #:lack-mw/oauth-providers
                 #:oauth-token
                 #:oauth-granted-scopes)
   (:import-from #:lack-mw/oauth-providers/github
-                #:*mw-github-auth*
+                #:*github-auth-middleware*
                 #:github-user)
   (:import-from #:lack-mw/oauth-providers/google
-                #:*mw-google-auth*
+                #:*google-auth-middleware*
                 #:google-user))
 (in-package #:app/main)
 
@@ -36,16 +36,16 @@ These middlewares need an HTTP client (dexador, and so OpenSSL through cl+ssl), 
 
 (defparameter *app*
   (lack:builder
-   (with-args *mw-mount* "/auth/github"
+   (with-mw-args *mount-middleware* "/auth/github"
      (lack:builder
-      (with-args *mw-github-auth*
+      (with-mw-args *github-auth-middleware*
         :client-id "..." :client-secret "..."
         :scope '("read:user" "user:email")
         :oauth-app t)
       (signed-in #'github-user)))
-   (with-args *mw-mount* "/auth/google"
+   (with-mw-args *mount-middleware* "/auth/google"
      (lack:builder
-      (with-args *mw-google-auth*
+      (with-mw-args *google-auth-middleware*
         :client-id "..." :client-secret "..."
         :scope '("openid" "email" "profile"))
       (signed-in #'google-user)))
@@ -71,7 +71,7 @@ The user, a hash table of the provider's JSON (parsed by [jzon](https://github.c
 
 ## GitHub (`lack-mw/oauth-providers/github`)
 
-### `*mw-github-auth*`
+### `*github-auth-middleware*`
 
 | Option | Default | Description |
 |---|---|---|
@@ -83,7 +83,7 @@ The user, a hash table of the provider's JSON (parsed by [jzon](https://github.c
 
 ## Google (`lack-mw/oauth-providers/google`)
 
-### `*mw-google-auth*`
+### `*google-auth-middleware*`
 
 | Option | Default | Description |
 |---|---|---|
@@ -112,10 +112,8 @@ Revokes an access or refresh token. True when Google accepted it.
 ## Note
 
 - Behind a reverse proxy the request URL may not be the public one (`http` for `https`, an internal host). Pass `:redirect-uri` then.
-- The state cookie is named `state`, lasts 10 minutes and is `HttpOnly`, `Secure` and `SameSite=Lax`, as in Hono.
-- Differences from Hono:
-  - Google's token request is form-encoded with `client_id` and `client_secret`, as Google documents it. Hono sends JSON with `clientId` and `clientSecret`.
-  - GitHub's `redirect_uri` is URL-encoded. Hono appends it to the URL as it is.
-  - Hono's Google middleware also reads `access_token` and `expires-in` from the query, but always replaces them with the token it fetches. They are not read here.
-  - Errors are answered directly rather than thrown as `HTTPException`.
-- Other providers of @hono/oauth-providers (Discord, Facebook, LinkedIn, Microsoft Entra, OpenStreetMap, Twitch, X) are not ported yet. A provider is a package under `lack-mw/oauth-providers/` that calls `oauth-middleware` with its authorize URL and its fetch function.
+- The state cookie is named `state`, lasts 10 minutes and is `HttpOnly`, `Secure` and `SameSite=Lax`.
+- Google's token request is form-encoded with `client_id` and `client_secret`, as Google documents it.
+- GitHub's `redirect_uri` is URL-encoded.
+- Errors are answered directly; no condition is signalled.
+- To add a provider, write a package under `lack-mw/oauth-providers/` that calls `oauth-middleware` with its authorize URL and its fetch function.

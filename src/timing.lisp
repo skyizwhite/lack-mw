@@ -2,10 +2,10 @@
   (:use #:cl)
   (:import-from #:lack/util
                 #:funcall-with-cb)
-  (:export #:*mw-timing*
-           #:set-metric
-           #:start-time
-           #:end-time
+  (:export #:*timing-middleware*
+           #:timing-set-metric
+           #:timing-start
+           #:timing-end
            #:wrap-time
            #:with-timing))
 (in-package #:lack-mw/timing)
@@ -22,10 +22,10 @@
 (defun env-metric (env)
   (or (getf env :lack-mw.metric)
       (progn
-        (warn "Metrics not initialized! Please add the `*mw-timing*` middleware to this route!")
+        (warn "Metrics not initialized! Please add the `*timing-middleware*` middleware to this route!")
         nil)))
 
-(defun set-metric (env name &optional value-or-description description precision)
+(defun timing-set-metric (env name &optional value-or-description description precision)
   "Add a metric. A number value is a duration in ms; a string is a description."
   (let ((metrics (env-metric env)))
     (when metrics
@@ -41,7 +41,7 @@
             (metric-headers metrics))
       nil)))
 
-(defun start-time (env name &optional description)
+(defun timing-start (env name &optional description)
   "Start a timer."
   (let ((metrics (env-metric env)))
     (when metrics
@@ -50,7 +50,7 @@
                     (list (list* name description (get-time)))))
       nil)))
 
-(defun end-time (env name &optional precision)
+(defun timing-end (env name &optional precision)
   "End a timer and record it as a metric."
   (let ((metrics (env-metric env)))
     (when metrics
@@ -58,16 +58,16 @@
         (if (null timer)
             (warn "Timer \"~A\" does not exist!" name)
             (destructuring-bind (description . start) (cdr timer)
-              (set-metric env name (- (get-time) start) description precision)
+              (timing-set-metric env name (- (get-time) start) description precision)
               (setf (metric-timers metrics)
                     (remove timer (metric-timers metrics))))))
       nil)))
 
 (defun wrap-time (env name fn &optional description precision)
   "Call FN, timing its duration (the timer is ended even on non-local exit)."
-  (start-time env name description)
+  (timing-start env name description)
   (unwind-protect (funcall fn)
-    (end-time env name precision)))
+    (timing-end env name precision)))
 
 (defmacro with-timing ((env name &key description precision) &body body)
   `(wrap-time ,env ,name (lambda () ,@body) ,description ,precision))
@@ -84,7 +84,7 @@
           headers)
         (append headers (list key value)))))
 
-(defparameter *mw-timing*
+(defparameter *timing-middleware*
   (lambda (app &key (total t)
                  (enabled t)
                  (total-description "Total Response Time")
@@ -92,20 +92,20 @@
                  (cross-origin nil))
     (lambda (env)
       (if (getf env :lack-mw.metric)
-          ;; an outer *mw-timing* is already collecting metrics
+          ;; an outer *timing-middleware* is already collecting metrics
           (funcall app env)
           (let* ((metrics (make-metric))
                  (env (list* :lack-mw.metric metrics env)))
             (when total
-              (start-time env "total" total-description))
+              (timing-start env "total" total-description))
             (funcall-with-cb
              app env
              (lambda (res)
                (when total
-                 (end-time env "total"))
+                 (timing-end env "total"))
                (when auto-end
                  (loop for (name) in (metric-timers metrics)
-                       do (end-time env name)))
+                       do (timing-end env name)))
                (if (resolve enabled env)
                    (destructuring-bind (status headers &rest body) res
                      (let ((headers (append-header headers :server-timing
@@ -117,5 +117,5 @@
                                                       (if (stringp origin) origin "*"))))
                        (list* status headers body)))
                    res)))))))
-  "Middleware that adds the Server-Timing response header (port of Hono's timing).
-Use set-metric, start-time, end-time, wrap-time and with-timing with the env downstream.")
+  "Middleware that adds the Server-Timing response header.
+Use timing-set-metric, timing-start, timing-end, wrap-time and with-timing with the env downstream.")

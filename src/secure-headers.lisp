@@ -4,7 +4,7 @@
                 #:funcall-with-cb)
   (:import-from #:ironclad)
   (:import-from #:cl-base64)
-  (:export #:*mw-secure-headers*
+  (:export #:*secure-headers-middleware*
            #:secure-headers-nonce
            #:generate-nonce))
 (in-package #:lack-mw/secure-headers)
@@ -124,7 +124,7 @@
         (t (json-string (princ-to-string value)))))
 
 (defun json-object (plist)
-  ;; :max-age -> "max_age", matching Hono's Report-To keys
+  ;; :max-age -> "max_age" in Report-To keys
   (format nil "{~{~A~^,~}}"
           (loop for (k v) on plist by #'cddr
                 collect (format nil "~A:~A"
@@ -134,7 +134,7 @@
 (defun report-to-value (groups)
   (format nil "~{~A~^, ~}" (mapcar #'json-object groups)))
 
-(defparameter *mw-secure-headers*
+(defparameter *secure-headers-middleware*
   (lambda (app &key content-security-policy
                  content-security-policy-report-only
                  (cross-origin-embedder-policy nil)
@@ -215,7 +215,7 @@
                (when remove-powered-by
                  (setf headers (remove-header headers "X-Powered-By")))
                (list* status headers body))))))))
-  "Middleware that sets security-related response headers (port of Hono's secureHeaders).
+  "Middleware that sets security-related response headers.
 CSP option values are plists like (:default-src (\"'self'\") :script-src (\"'self'\" :nonce)).
 A source may be :nonce or a function (env directive) returning a string and,
 optionally, a plist of values to add to env as a second value.")

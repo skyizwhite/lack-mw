@@ -10,7 +10,7 @@
   (:import-from #:cl-ppcre)
   (:import-from #:com.inuoe.jzon)
   (:import-from #:lack-mw/utils
-                #:with-args)
+                #:with-mw-args)
   (:import-from #:lack-mw/oauth-providers
                 #:*http-client*
                 #:oauth-token
@@ -18,15 +18,15 @@
                 #:oauth-granted-scopes
                 #:generate-state)
   (:import-from #:lack-mw/oauth-providers/github
-                #:*mw-github-auth*
+                #:*github-auth-middleware*
                 #:github-user)
   (:import-from #:lack-mw/oauth-providers/google
-                #:*mw-google-auth*
+                #:*google-auth-middleware*
                 #:google-user
                 #:google-revoke-token))
 (in-package #:lack-mw-test/oauth-providers)
 
-;;; The providers' answers, as in @hono/oauth-providers' mocks.ts
+;;; The providers' answers
 
 (defparameter +code+ "4/0AfJohXl9tS46EmTA6u9x3pJQiyCNyahx4DLJaeJelzJ0E5KkT4qJmCtjq9n3FxBvO40ofg")
 (defparameter +access-token+ "15d42a4d-1948-4de4-ba78-b8a893feaf45")
@@ -131,12 +131,12 @@
 
 (deftest google-auth
   (let ((app (lack:builder
-              (with-args *mw-google-auth*
+              (with-mw-args *google-auth-middleware*
                 :client-id "google-id" :client-secret "google-secret"
                 :scope '("openid" "email" "profile"))
               (report-app #'google-user)))
         (custom (lack:builder
-                 (with-args *mw-google-auth*
+                 (with-mw-args *google-auth-middleware*
                    :client-id "google-id" :client-secret "google-secret"
                    :scope '("openid" "email" "profile")
                    :redirect-uri "http://localhost:3000/google"
@@ -212,7 +212,7 @@
           (ok (string= (form-value content "redirect_uri") "http://localhost/google"))
           (ok (string= (form-value content "grant_type") "authorization_code")))))
     (testing "requires a scope"
-      (ok (signals (funcall *mw-google-auth* (report-app #'google-user)))))
+      (ok (signals (funcall *google-auth-middleware* (report-app #'google-user)))))
     (testing "revokes a token"
       (with-fake-providers
         (ok (google-revoke-token +access-token+))
@@ -220,15 +220,15 @@
 
 (deftest github-auth
   (let ((github-app (lack:builder
-                     (with-args *mw-github-auth* :client-id "github-id" :client-secret "github-secret")
+                     (with-mw-args *github-auth-middleware* :client-id "github-id" :client-secret "github-secret")
                      (report-app #'github-user)))
         (github-app-custom (lack:builder
-                            (with-args *mw-github-auth*
+                            (with-mw-args *github-auth-middleware*
                               :client-id "github-id" :client-secret "github-secret"
                               :redirect-uri "http://localhost:3000/github/app")
                             (report-app #'github-user)))
         (oauth-app (lack:builder
-                    (with-args *mw-github-auth*
+                    (with-mw-args *github-auth-middleware*
                       :client-id "github-id" :client-secret "github-secret"
                       :scope '("public_repo" "read:user" "user" "user:email" "user:follow")
                       :oauth-app t)

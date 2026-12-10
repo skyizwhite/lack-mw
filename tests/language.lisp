@@ -4,16 +4,16 @@
   (:import-from #:lack/test
                 #:generate-env)
   (:import-from #:lack-mw/language
-                #:*mw-language*
-                #:language))
+                #:*language-middleware*
+                #:detected-language))
 (in-package #:lack-mw-test/language)
 
 (defparameter *echo-app*
   (lambda (env)
-    `(200 (:content-type "text/plain") (,(language env)))))
+    `(200 (:content-type "text/plain") (,(detected-language env)))))
 
 (defun make-app (&rest options)
-  (apply *mw-language* *echo-app* options))
+  (apply *language-middleware* *echo-app* options))
 
 (defun req (app uri &rest headers)
   "Return (values body set-cookie)."

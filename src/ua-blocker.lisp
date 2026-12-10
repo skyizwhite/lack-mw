@@ -3,8 +3,8 @@
   (:import-from #:cl-ppcre)
   (:import-from #:lack-mw/ua-blocker/ai-bots
                 #:+ai-robots-txt+)
-  (:export #:*mw-ua-blocker*
-           #:*mw-ai-robots-txt*))
+  (:export #:*ua-blocker-middleware*
+           #:*ai-robots-txt-middleware*))
 (in-package #:lack-mw/ua-blocker)
 
 (defun blocklist-scanner (blocklist)
@@ -18,7 +18,7 @@ the upcased User-Agent, or a regex string or scanner run on it as is."
                            blocklist))))
     ((or string function) (ppcre:create-scanner blocklist))))
 
-(defparameter *mw-ua-blocker*
+(defparameter *ua-blocker-middleware*
   (lambda (app &key blocklist)
     (let ((scanner (blocklist-scanner blocklist)))
       (lambda (env)
@@ -30,7 +30,7 @@ the upcased User-Agent, or a regex string or scanner run on it as is."
   "Middleware answering 403 to requests whose User-Agent matches :BLOCKLIST.
 A regex blocklist should match on UPPERCASE user agents.")
 
-(defparameter *mw-ai-robots-txt*
+(defparameter *ai-robots-txt-middleware*
   (lambda (app &key (path "/robots.txt"))
     (lambda (env)
       (if (string= (getf env :path-info) path)

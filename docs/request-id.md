@@ -9,14 +9,14 @@ This middleware gives every request an id. Handlers can read it from the env, an
   (:use #:cl)
   (:import-from #:lack)
   (:import-from #:lack-mw
-                #:with-args
-                #:*mw-request-id*
+                #:with-mw-args
+                #:*request-id-middleware*
                 #:request-id))
 (in-package #:app/main)
 
 (defparameter *app*
   (lack:builder
-    (with-args *mw-request-id* :header-name "X-Request-Id")
+    (with-mw-args *request-id-middleware* :header-name "X-Request-Id")
     (lambda (env)
       (format t "request id: ~A~%" (request-id env))
       '(200 (:content-type "text/plain") ("Hello")))))
@@ -39,5 +39,5 @@ When the request has a valid `X-Request-Id` header, that value is reused. Otherw
 
 ## Note
 
-- Ported from Hono's `requestId`. An incoming id is accepted only when it is non-empty, no longer than `:limit-length`, and made only of `[A-Za-z0-9_\-=]`.
-- As with Hono's `c.header()` before `next()`, the app can override the header: if the response already has it, the middleware leaves it unchanged.
+- An incoming id is accepted only when it is non-empty, no longer than `:limit-length`, and made only of `[A-Za-z0-9_\-=]`.
+- The app can override the header: if the response already has it, the middleware leaves it unchanged.

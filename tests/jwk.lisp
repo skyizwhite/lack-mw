@@ -12,22 +12,21 @@
   (:import-from #:cl-base64)
   (:import-from #:quri)
   (:import-from #:lack-mw/utils
-                #:with-args)
+                #:with-mw-args)
   (:import-from #:lack-mw/jwk
-                #:*mw-jwk*
+                #:*jwk-middleware*
                 #:jwt-payload)
   (:import-from #:lack-mw/jwt
                 #:jwk-get))
 (in-package #:lack-mw-test/jwk)
 
 (defparameter *public-jwks*
-  ;; from hono/src/middleware/jwk/keys.test.json
-  '((:kid "hono-test-kid-1" :kty "RSA" :use "sig" :alg "RS256" :e "AQAB" :n "2XGQh8VC_p8gRqfBLY0E3RycnfBl5g1mKyeiyRSPjdaR7fmNPuC3mHjVWXtyXWSvAuRYPYfL_pSi6erpxVv7NuPJbKaZ-I1MwdRPdG2qHu9mNYxniws73gvF3tUN9eSsQUIBL0sYEOnVMjniDcOxIr3Rgz_RxdLB_FxTDXYhzzG49L79wGV1udILGHq0lqlMtmUX6LRtbaoRt1fJB4rTCkYeQp9r5HYP79PKTR43vLIq0aZryI4CyBkPG_0vGEvnzasGdp-qE9Ywt_J2anQKt3nvVVR4Yhs2EIoPQkYoDnVySjeuRsUA5JQYKThrM4sFZSQsO82dHTvwKo2z2x6ZMw")
-    (:kid "hono-test-kid-2" :kty "RSA" :use "sig" :alg "RS256" :e "AQAB" :n "uRVR5DkH22a_FM4RtqvnVxd6QAjdfj8oFYPaxIux7K8oTaBy5YagxTWN0qeKI5lI3nL20cx72XxD_UF4TETCFgfD-XB48cdjnSQlOXXbRPXUX0Rdte48naAt4przAb7ydUxrfvDlbSZe02Du-ZGRzEB6RW6KLFWUvTadI4w33qb2i8hauQuTcRmaIUESt8oytUGS44dXAw3Nqt_NL-e7TRgX5o1u_31Uvet1ofsv6Mx8vxJ6zMdM_AKvzLt2iuoK_8vL4R86CjD3dpal2BwO7RkRl2Wcuf5jxjM4pruJ2RBCpzBieEvSIH8kKHIm9SfTzTDJqRhoXd7KM5jL1GNzyw")))
+    '((:kid "test-kid-1" :kty "RSA" :use "sig" :alg "RS256" :e "AQAB" :n "2XGQh8VC_p8gRqfBLY0E3RycnfBl5g1mKyeiyRSPjdaR7fmNPuC3mHjVWXtyXWSvAuRYPYfL_pSi6erpxVv7NuPJbKaZ-I1MwdRPdG2qHu9mNYxniws73gvF3tUN9eSsQUIBL0sYEOnVMjniDcOxIr3Rgz_RxdLB_FxTDXYhzzG49L79wGV1udILGHq0lqlMtmUX6LRtbaoRt1fJB4rTCkYeQp9r5HYP79PKTR43vLIq0aZryI4CyBkPG_0vGEvnzasGdp-qE9Ywt_J2anQKt3nvVVR4Yhs2EIoPQkYoDnVySjeuRsUA5JQYKThrM4sFZSQsO82dHTvwKo2z2x6ZMw")
+    (:kid "test-kid-2" :kty "RSA" :use "sig" :alg "RS256" :e "AQAB" :n "uRVR5DkH22a_FM4RtqvnVxd6QAjdfj8oFYPaxIux7K8oTaBy5YagxTWN0qeKI5lI3nL20cx72XxD_UF4TETCFgfD-XB48cdjnSQlOXXbRPXUX0Rdte48naAt4przAb7ydUxrfvDlbSZe02Du-ZGRzEB6RW6KLFWUvTadI4w33qb2i8hauQuTcRmaIUESt8oytUGS44dXAw3Nqt_NL-e7TRgX5o1u_31Uvet1ofsv6Mx8vxJ6zMdM_AKvzLt2iuoK_8vL4R86CjD3dpal2BwO7RkRl2Wcuf5jxjM4pruJ2RBCpzBieEvSIH8kKHIm9SfTzTDJqRhoXd7KM5jL1GNzyw")))
 
 (defparameter *private-jwks*
-  '((:kid "hono-test-kid-1" :n "2XGQh8VC_p8gRqfBLY0E3RycnfBl5g1mKyeiyRSPjdaR7fmNPuC3mHjVWXtyXWSvAuRYPYfL_pSi6erpxVv7NuPJbKaZ-I1MwdRPdG2qHu9mNYxniws73gvF3tUN9eSsQUIBL0sYEOnVMjniDcOxIr3Rgz_RxdLB_FxTDXYhzzG49L79wGV1udILGHq0lqlMtmUX6LRtbaoRt1fJB4rTCkYeQp9r5HYP79PKTR43vLIq0aZryI4CyBkPG_0vGEvnzasGdp-qE9Ywt_J2anQKt3nvVVR4Yhs2EIoPQkYoDnVySjeuRsUA5JQYKThrM4sFZSQsO82dHTvwKo2z2x6ZMw" :e "AQAB" :d "A5CR2gGPegHwOYUbUzylZvdgUFNWMetOUK7M3TClGdVgSkWpELrTLhpTa3m50KYlG446x03baxUGU4D_MoKx7GukX0-fGCzY17FvWNOwOLACcPMYT3ZwfAQ2_jkBimJxU7CNUtH18KQ-U1B3nQ1apHZc-1Xa6CKIY5nv32yfj6uTrERRLOs7Fn9xpOE4uMHEf-l1ppIEIqK5QkEoPRMCUBABsGBSfiJP2hQVa-R-nezX3kVSxKTxAjDEOkquzb-CKlJW7xN2xQ7p40Wi7lDWZkOapBNGr59Z4gcFfo6f8XpQrqoFjDfsGsdH5q9MH_3lEEtD14wymXNnCoRHNr_mwQ")
-    (:kid "hono-test-kid-2" :n "uRVR5DkH22a_FM4RtqvnVxd6QAjdfj8oFYPaxIux7K8oTaBy5YagxTWN0qeKI5lI3nL20cx72XxD_UF4TETCFgfD-XB48cdjnSQlOXXbRPXUX0Rdte48naAt4przAb7ydUxrfvDlbSZe02Du-ZGRzEB6RW6KLFWUvTadI4w33qb2i8hauQuTcRmaIUESt8oytUGS44dXAw3Nqt_NL-e7TRgX5o1u_31Uvet1ofsv6Mx8vxJ6zMdM_AKvzLt2iuoK_8vL4R86CjD3dpal2BwO7RkRl2Wcuf5jxjM4pruJ2RBCpzBieEvSIH8kKHIm9SfTzTDJqRhoXd7KM5jL1GNzyw" :e "AQAB" :d "JCIL50TVClnQQyUJ40JDO0b7mGXCrCNzVWP1ATsOhNkbQrBozfOPDoEqi24m81U5GyiRlBraMPboJRizfhxMUdW5RkjVa8pT4blNRR8DrD5b9C9aJir5DYLYgm1itLwNBKZjNBieicUcbSL29KUdNCWAWW6_rfEVRS1U1zxIKgDUPVd6d7jiIwAKuKvGlMc11RGRZj5eKSNMQyLU5u8Qs_VQuoBRNAyWLZZcHMlAWbh3er7m0jkmUDRdVU0y_n1UAGsr9cAxPwf2HtS5j5R2ahEodatsJynnafYtj6jbOR6jvO3N2Vf-NJ7jVY2-kfv1rJd86KAxD-tIAGx2w1VRTQ")))
+  '((:kid "test-kid-1" :n "2XGQh8VC_p8gRqfBLY0E3RycnfBl5g1mKyeiyRSPjdaR7fmNPuC3mHjVWXtyXWSvAuRYPYfL_pSi6erpxVv7NuPJbKaZ-I1MwdRPdG2qHu9mNYxniws73gvF3tUN9eSsQUIBL0sYEOnVMjniDcOxIr3Rgz_RxdLB_FxTDXYhzzG49L79wGV1udILGHq0lqlMtmUX6LRtbaoRt1fJB4rTCkYeQp9r5HYP79PKTR43vLIq0aZryI4CyBkPG_0vGEvnzasGdp-qE9Ywt_J2anQKt3nvVVR4Yhs2EIoPQkYoDnVySjeuRsUA5JQYKThrM4sFZSQsO82dHTvwKo2z2x6ZMw" :e "AQAB" :d "A5CR2gGPegHwOYUbUzylZvdgUFNWMetOUK7M3TClGdVgSkWpELrTLhpTa3m50KYlG446x03baxUGU4D_MoKx7GukX0-fGCzY17FvWNOwOLACcPMYT3ZwfAQ2_jkBimJxU7CNUtH18KQ-U1B3nQ1apHZc-1Xa6CKIY5nv32yfj6uTrERRLOs7Fn9xpOE4uMHEf-l1ppIEIqK5QkEoPRMCUBABsGBSfiJP2hQVa-R-nezX3kVSxKTxAjDEOkquzb-CKlJW7xN2xQ7p40Wi7lDWZkOapBNGr59Z4gcFfo6f8XpQrqoFjDfsGsdH5q9MH_3lEEtD14wymXNnCoRHNr_mwQ")
+    (:kid "test-kid-2" :n "uRVR5DkH22a_FM4RtqvnVxd6QAjdfj8oFYPaxIux7K8oTaBy5YagxTWN0qeKI5lI3nL20cx72XxD_UF4TETCFgfD-XB48cdjnSQlOXXbRPXUX0Rdte48naAt4przAb7ydUxrfvDlbSZe02Du-ZGRzEB6RW6KLFWUvTadI4w33qb2i8hauQuTcRmaIUESt8oytUGS44dXAw3Nqt_NL-e7TRgX5o1u_31Uvet1ofsv6Mx8vxJ6zMdM_AKvzLt2iuoK_8vL4R86CjD3dpal2BwO7RkRl2Wcuf5jxjM4pruJ2RBCpzBieEvSIH8kKHIm9SfTzTDJqRhoXd7KM5jL1GNzyw" :e "AQAB" :d "JCIL50TVClnQQyUJ40JDO0b7mGXCrCNzVWP1ATsOhNkbQrBozfOPDoEqi24m81U5GyiRlBraMPboJRizfhxMUdW5RkjVa8pT4blNRR8DrD5b9C9aJir5DYLYgm1itLwNBKZjNBieicUcbSL29KUdNCWAWW6_rfEVRS1U1zxIKgDUPVd6d7jiIwAKuKvGlMc11RGRZj5eKSNMQyLU5u8Qs_VQuoBRNAyWLZZcHMlAWbh3er7m0jkmUDRdVU0y_n1UAGsr9cAxPwf2HtS5j5R2ahEodatsJynnafYtj6jbOR6jvO3N2Vf-NJ7jVY2-kfv1rJd86KAxD-tIAGx2w1VRTQ")))
 
 (defparameter *es256-jwk*
   ;; generated with openssl
@@ -44,7 +43,7 @@
                                :n (base64url-decode (jwk-get jwk "n") :as :integer)
                                :d (base64url-decode (jwk-get jwk "d") :as :integer))))
 
-(defun sign (claims &key (kid "hono-test-kid-1") (key-kid kid) (alg :rs256))
+(defun sign (claims &key (kid "test-kid-1") (key-kid kid) (alg :rs256))
   (jose:encode alg (private-key key-kid) claims :headers (and kid `(("kid" . ,kid)))))
 
 (defparameter *hello* '(("message" . "hello world")))
@@ -54,7 +53,7 @@
         (,(or (cdr (assoc "message" (jwt-payload env) :test #'string=)) "no message"))))
 
 (defun build (&rest options)
-  (lack:builder (apply #'with-args *mw-jwk* options) #'payload-app))
+  (lack:builder (apply #'with-mw-args *jwk-middleware* options) #'payload-app))
 
 (defmacro with-response ((body status headers) (app path &rest request-args) &body forms)
   `(testing-app ,app
@@ -66,9 +65,9 @@
   `((,name . ,(format nil "~A ~A" scheme token))))
 
 (deftest options
-  (ok (signals (funcall *mw-jwk* #'payload-app :alg '("RS256"))))
-  (ok (signals (funcall *mw-jwk* #'payload-app :keys *public-jwks*)))
-  (ok (signals (funcall *mw-jwk* #'payload-app :keys *public-jwks* :alg '("HS256")))))
+  (ok (signals (funcall *jwk-middleware* #'payload-app :alg '("RS256"))))
+  (ok (signals (funcall *jwk-middleware* #'payload-app :keys *public-jwks*)))
+  (ok (signals (funcall *jwk-middleware* #'payload-app :keys *public-jwks* :alg '("HS256")))))
 
 (deftest allow-anon
   (let ((app (build :keys *public-jwks* :alg '("RS256") :allow-anon t)))
@@ -92,7 +91,7 @@
         (ok (string= (gethash "www-authenticate" headers)
                      "Bearer realm=\"http://localhost/auth/a\",error=\"invalid_request\",error_description=\"no authorization included in request\""))))
     (testing "static keys"
-      (dolist (kid '("hono-test-kid-1" "hono-test-kid-2"))
+      (dolist (kid '("test-kid-1" "test-kid-2"))
         (with-response (body status headers) (app "/" :headers (bearer (sign *hello* :kid kid)))
           (ok (= status 200))
           (ok (string= body "hello world")))))
@@ -110,13 +109,13 @@
             (app "/" :headers (bearer (subseq token (1+ (position #\. token)))))
           (ok (= status 401)))))
     (testing "missing kid"
-      (with-response (body status headers) (app "/" :headers (bearer (sign *hello* :kid nil :key-kid "hono-test-kid-1")))
+      (with-response (body status headers) (app "/" :headers (bearer (sign *hello* :kid nil :key-kid "test-kid-1")))
         (ok (= status 401))))
     (testing "unknown kid"
-      (with-response (body status headers) (app "/" :headers (bearer (sign *hello* :kid "invalid-kid" :key-kid "hono-test-kid-1")))
+      (with-response (body status headers) (app "/" :headers (bearer (sign *hello* :kid "invalid-kid" :key-kid "test-kid-1")))
         (ok (= status 401))))
     (testing "kid signed by another key"
-      (with-response (body status headers) (app "/" :headers (bearer (sign *hello* :kid "hono-test-kid-1" :key-kid "hono-test-kid-2")))
+      (with-response (body status headers) (app "/" :headers (bearer (sign *hello* :kid "test-kid-1" :key-kid "test-kid-2")))
         (ok (= status 401))))
     (testing "non-Bearer scheme"
       (with-response (body status headers)

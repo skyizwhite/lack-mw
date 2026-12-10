@@ -2,7 +2,7 @@
   (:use #:cl)
   (:import-from #:lack/util
                 #:funcall-with-cb)
-  (:export #:*mw-cache-control*))
+  (:export #:*cache-control-middleware*))
 (in-package #:lack-mw/cache-control)
 
 (defun prefix-p (prefix path)
@@ -28,7 +28,7 @@
     (multiple-value-bind (value matched) (rule-value rule env res)
       (when matched (return value)))))
 
-(defparameter *mw-cache-control*
+(defparameter *cache-control-middleware*
   (lambda (app &key rules default override)
     (lambda (env)
       ;; a copy taken before the call: the static middleware strips its prefix from path-info

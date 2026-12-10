@@ -2,10 +2,10 @@
   (:use #:cl)
   (:import-from #:lack/util
                 #:funcall-with-cb)
-  (:export #:*mw-powered-by*))
+  (:export #:*powered-by-middleware*))
 (in-package #:lack-mw/powered-by)
 
-(defparameter *mw-powered-by*
+(defparameter *powered-by-middleware*
   (lambda (app &key (server-name "Lack"))
     (lambda (env)
       (funcall-with-cb
@@ -18,4 +18,4 @@
                                   append (list k v))
                           (list :x-powered-by server-name))
                   body))))))
-  "Middleware that sets the X-Powered-By response header (port of Hono's poweredBy).")
+  "Middleware that sets the X-Powered-By response header.")

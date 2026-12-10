@@ -8,13 +8,13 @@
                  #:lack-mw/cache-control
                  #:lack-mw/combine
                  #:lack-mw/cors
-                 #:lack-mw/csrf
                  #:lack-mw/etag
                  #:lack-mw/ip-restriction
                  #:lack-mw/jwk
                  #:lack-mw/jwt
                  #:lack-mw/language
                  #:lack-mw/method-override
+                 #:lack-mw/origin-csrf
                  #:lack-mw/powered-by
                  #:lack-mw/recovery
                  #:lack-mw/request-id

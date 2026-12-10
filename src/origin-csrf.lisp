@@ -1,8 +1,8 @@
-(defpackage #:lack-mw/csrf
+(defpackage #:lack-mw/origin-csrf
   (:use #:cl)
   (:import-from #:cl-ppcre)
-  (:export #:*mw-csrf*))
-(in-package #:lack-mw/csrf)
+  (:export #:*origin-csrf-middleware*))
+(in-package #:lack-mw/origin-csrf)
 
 (defparameter +sec-fetch-site-values+ '("same-origin" "same-site" "none" "cross-site"))
 
@@ -35,7 +35,7 @@
              (declare (ignore env))
              (member value option :test #'string=)))))
 
-(defparameter *mw-csrf*
+(defparameter *origin-csrf-middleware*
   (lambda (app &key origin sec-fetch-site)
     (let ((origin-p (matcher origin
                              (lambda (value env) (string= value (request-origin env)))))

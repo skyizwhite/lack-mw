@@ -4,7 +4,7 @@
   (:import-from #:babel)
   (:import-from #:lack/util
                 #:funcall-with-cb)
-  (:export #:*mw-etag*
+  (:export #:*etag-middleware*
            #:+retained-304-headers+))
 (in-package #:lack-mw/etag)
 
@@ -16,8 +16,8 @@
 (defconstant +chunk-size+ (* 256 1024))
 
 (defun sha1-digest (octets)
-  ;; Hono digests the body in 256 KiB chunks, each time over the previous digest
-  ;; followed by the chunk; done the same way so the tags match Hono's.
+  ;; digest the body in 256 KiB chunks, each time over the previous digest
+  ;; followed by the chunk
   (let ((result nil))
     (loop :for start :from 0 :below (length octets) :by +chunk-size+
           :for chunk := (subseq octets start (min (length octets) (+ start +chunk-size+)))
@@ -70,7 +70,7 @@
         :when (member key retained :test #'string-equal)
           :append (list key val)))
 
-(defparameter *mw-etag*
+(defparameter *etag-middleware*
   (lambda (app &key (retained-headers +retained-304-headers+)
                  weak
                  (generate-digest #'sha1-digest))

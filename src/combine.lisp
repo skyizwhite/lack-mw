@@ -72,7 +72,7 @@ is then tried. The last middleware's outcome (response or error) is final."
           (format nil "/~a" (literal segment))))))
 
 (defun path-pattern-scanner (pattern)
-  "Compile a Hono style path PATTERN such as \"/api/*\", \"/users/:id\",
+  "Compile a path PATTERN such as \"/api/*\", \"/users/:id\",
 \"/posts/:id{[0-9]+}\" or \"/animal/:type?\" into a scanner."
   (if (string= pattern "*")
       (ppcre:create-scanner "")

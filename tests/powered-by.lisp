@@ -6,9 +6,9 @@
                 #:testing-app
                 #:request)
   (:import-from #:lack-mw/utils
-                #:with-args)
+                #:with-mw-args)
   (:import-from #:lack-mw/powered-by
-                #:*mw-powered-by*))
+                #:*powered-by-middleware*))
 (in-package #:lack-mw-test/powered-by)
 
 (defun raw-app (env)
@@ -17,28 +17,28 @@
 
 (deftest powered-by
   (testing "should return with X-Powered-By header"
-    (testing-app (lack:builder *mw-powered-by* #'raw-app)
+    (testing-app (lack:builder *powered-by-middleware* #'raw-app)
       (multiple-value-bind (body status headers) (request "/")
         (ok (string= body "root"))
         (ok (eql status 200))
         (ok (string= (gethash "x-powered-by" headers) "Lack")))))
 
   (testing "should not return duplicate values"
-    (testing-app (lack:builder *mw-powered-by* *mw-powered-by* #'raw-app)
+    (testing-app (lack:builder *powered-by-middleware* *powered-by-middleware* #'raw-app)
       (multiple-value-bind (body status headers) (request "/")
         (declare (ignore body))
         (ok (eql status 200))
         (ok (string= (gethash "x-powered-by" headers) "Lack")))))
 
   (testing "should return custom server-name"
-    (testing-app (lack:builder (with-args *mw-powered-by* :server-name "Foo") #'raw-app)
+    (testing-app (lack:builder (with-mw-args *powered-by-middleware* :server-name "Foo") #'raw-app)
       (multiple-value-bind (body status headers) (request "/")
         (declare (ignore body))
         (ok (eql status 200))
         (ok (string= (gethash "x-powered-by" headers) "Foo")))))
 
   (testing "delayed response"
-    (let* ((app (funcall *mw-powered-by*
+    (let* ((app (funcall *powered-by-middleware*
                          (lambda (env)
                            (declare (ignore env))
                            (lambda (responder)

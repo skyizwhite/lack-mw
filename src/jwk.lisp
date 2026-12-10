@@ -8,7 +8,7 @@
                 #:verify-jwt
                 #:extract-token
                 #:unauthorized-response)
-  (:export #:*mw-jwk*
+  (:export #:*jwk-middleware*
            #:jwt-payload))
 (in-package #:lack-mw/jwk)
 
@@ -35,7 +35,7 @@
                               (error () (return-from verify-with-keys nil)))))
             (verify-jwt token public-key alg verification)))))))
 
-(defparameter *mw-jwk*
+(defparameter *jwk-middleware*
   (lambda (app &key keys allow-anon cookie (header-name "Authorization") alg realm verification)
     (unless keys
       (error "JWK auth middleware requires options for \"keys\""))

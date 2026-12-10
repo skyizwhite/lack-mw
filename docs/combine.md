@@ -9,12 +9,12 @@
   (:use #:cl)
   (:import-from #:lack)
   (:import-from #:lack-mw
-                #:with-args
+                #:with-mw-args
                 #:mw-some
                 #:mw-every
                 #:mw-except
                 #:mw-condition
-                #:*mw-ip-restriction*))
+                #:*ip-restriction-middleware*))
 (in-package #:app/main)
 
 (defparameter *app*
@@ -23,7 +23,7 @@
     ;; pass directly, others must pass authentication and rate limiting.
     (mw-except '("/" "/public/*")
       (mw-some
-        (with-args *mw-ip-restriction* :allow-list '("192.168.0.0/16"))
+        (with-mw-args *ip-restriction-middleware* :allow-list '("192.168.0.0/16"))
         (mw-every *my-auth* *my-rate-limit*)))
     *raw-app*))
 ```
@@ -41,11 +41,11 @@ All of them are functions returning a middleware (not `defparameter`s), so use t
 
 ### `mw-some` semantics
 
-A middleware **passes** when it calls the wrapped app (Hono: calls `next`). It **fails** when it returns a response without calling the app (e.g. an auth middleware answering `401`) or signals an error before calling the app; the next middleware is then tried. The last middleware's outcome is final: if every middleware fails, its response is returned or its error is signaled. Errors signaled after the app was called (i.e. by the app or by later middlewares) propagate and never cause other middlewares to be tried.
+A middleware **passes** when it calls the wrapped app. It **fails** when it returns a response without calling the app (e.g. an auth middleware answering `401`) or signals an error before calling the app; the next middleware is then tried. The last middleware's outcome is final: if every middleware fails, its response is returned or its error is signaled. Errors signaled after the app was called (i.e. by the app or by later middlewares) propagate and never cause other middlewares to be tried.
 
 ### `mw-except` conditions
 
-`condition` is a path pattern string, a predicate on `env`, or a list of them (any match skips the middlewares). Path patterns are matched against `:path-info` and follow Hono's router syntax:
+`condition` is a path pattern string, a predicate on `env`, or a list of them (any match skips the middlewares). Path patterns are matched against `:path-info` with this syntax:
 
 | Pattern | Matches |
 | --- | --- |
@@ -60,8 +60,8 @@ A middleware **passes** when it calls the wrapped app (Hono: calls `next`). It *
 ## Notes
 
 - Names are prefixed with `mw-` because `some` and `every` are standard CL functions: exporting shadowing symbols would break any package that `:use`s both `cl` and `lack-mw`. `mw-condition` is prefixed for the same reason (`condition` is a CL type) and for consistency.
-- Hono tells conditions apart from middlewares by their boolean return value. In Lack both are functions of one argument, so conditions must be wrapped in `mw-condition` for `mw-some` / `mw-every`. `mw-except` takes predicates directly.
-- In Hono, a middleware that returns a response without calling `next` counts as passing in `some`; here it counts as failing, because Lack middlewares reject requests by returning a response instead of throwing. Conversely, a middleware that returns a delayed response `(lambda (responder) ...)` passes only if it has called the app by the time it returns.
-- Hono throws `Error('Unmet condition')` in `every` for a false condition; here `mw-condition` signals `unmet-condition`, which ends up as a server error unless handled.
+- Conditions and middlewares are both functions of one argument and cannot be told apart, so conditions must be wrapped in `mw-condition` for `mw-some` / `mw-every`. `mw-except` takes predicates directly.
+- A middleware that returns a response without calling the app counts as failing in `mw-some`, because Lack middlewares reject requests by returning a response instead of signalling an error. Conversely, a middleware that returns a delayed response `(lambda (responder) ...)` passes only if it has called the app by the time it returns.
+- For a false condition, `mw-condition` signals `unmet-condition`, which ends up as a server error unless handled.
 - Lack has the builtin `lack/middleware/when` (`(:when test middleware)` in `lack:builder`), which applies one middleware when a predicate on `env` is true. `mw-except` is its inverse with path-pattern support and multiple middlewares.
 - Path patterns only support the syntax above; a `{regex}` must not contain `/`.

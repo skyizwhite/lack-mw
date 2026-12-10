@@ -1,7 +1,7 @@
 (defpackage #:lack-mw/builtin
   (:use #:cl)
   (:import-from #:lack-mw/utils
-                #:with-args)
+                #:with-mw-args)
   (:import-from #:lack/middleware/accesslog
                 #:*lack-middleware-accesslog*
                 #:*time-format*
@@ -26,31 +26,31 @@
                 #:*lack-middleware-static*)
   (:import-from #:lack/middleware/when
                 #:*lack-middleware-when*)
-  (:export #:*mw-accesslog*
+  (:export #:*accesslog-middleware*
            #:*time-format*
            #:default-formatter
-           #:*mw-basic-auth*
-           #:*mw-backtrace*
-           #:*mw-session-csrf*
+           #:*basic-auth-middleware*
+           #:*backtrace-middleware*
+           #:*session-csrf-middleware*
            #:csrf-token
            #:csrf-html-tag
-           #:*mw-mount*
-           #:*mw-session*
+           #:*mount-middleware*
+           #:*session-middleware*
            #:make-cookie-state
            #:make-memory-store
-           #:*mw-static*
-           #:*mw-when*))
+           #:*static-middleware*
+           #:*when-middleware*))
 (in-package #:lack-mw/builtin)
 
 ;;; Lack's built-in middlewares under shorter names. Each looks the original up on
 ;;; every call, so redefining it in Lack is picked up here.
 
-(defparameter *mw-accesslog* (with-args '*lack-middleware-accesslog*))
-(defparameter *mw-basic-auth* (with-args '*lack-middleware-auth-basic*))
-(defparameter *mw-backtrace* (with-args '*lack-middleware-backtrace*))
-;; token based, kept apart from lack-mw's Origin based *mw-csrf*
-(defparameter *mw-session-csrf* (with-args '*lack-middleware-csrf*))
-(defparameter *mw-mount* (with-args '*lack-middleware-mount*))
-(defparameter *mw-session* (with-args '*lack-middleware-session*))
-(defparameter *mw-static* (with-args '*lack-middleware-static*))
-(defparameter *mw-when* (with-args '*lack-middleware-when*))
+(defparameter *accesslog-middleware* (with-mw-args '*lack-middleware-accesslog*))
+(defparameter *basic-auth-middleware* (with-mw-args '*lack-middleware-auth-basic*))
+(defparameter *backtrace-middleware* (with-mw-args '*lack-middleware-backtrace*))
+;; token based; *origin-csrf-middleware* is the Origin header based one
+(defparameter *session-csrf-middleware* (with-mw-args '*lack-middleware-csrf*))
+(defparameter *mount-middleware* (with-mw-args '*lack-middleware-mount*))
+(defparameter *session-middleware* (with-mw-args '*lack-middleware-session*))
+(defparameter *static-middleware* (with-mw-args '*lack-middleware-static*))
+(defparameter *when-middleware* (with-mw-args '*lack-middleware-when*))

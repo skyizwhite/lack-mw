@@ -1,7 +1,7 @@
 (defpackage #:lack-mw/ip-restriction
   (:use #:cl)
   (:import-from #:cl-ppcre)
-  (:export #:*mw-ip-restriction*))
+  (:export #:*ip-restriction-middleware*))
 (in-package #:lack-mw/ip-restriction)
 
 ;;; IP address parsing
@@ -16,7 +16,7 @@
    "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])$"))
 
 (defun address-type (addr)
-  "Return :ipv4, :ipv6 or NIL (like Hono's distinctRemoteAddr)."
+  "Return :ipv4, :ipv6 or NIL."
   (cond ((ppcre:scan +ipv4-scanner+ addr) :ipv4)
         ((find #\: addr) :ipv6)))
 
@@ -156,7 +156,7 @@
 (defun forbidden ()
   (list 403 (list :content-type "text/plain; charset=UTF-8") (list "Forbidden")))
 
-(defparameter *mw-ip-restriction*
+(defparameter *ip-restriction-middleware*
   (lambda (app &key deny-list allow-list
                  (get-ip (lambda (env) (getf env :remote-addr)))
                  on-error)
