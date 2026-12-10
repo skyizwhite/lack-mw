@@ -9,30 +9,29 @@ This middleware limits the size of request bodies. A request whose body is large
   (:use #:cl)
   (:import-from #:lack)
   (:import-from #:lack-mw
-                #:*body-limit-middleware*
-                #:with-mw-args))
+                #:body-limit-middleware))
 (in-package #:app/main)
 
 (defparameter *app*
   (lack:builder
-    (with-mw-args *body-limit-middleware*
-      :max-size (* 50 1024) ; 50kb
-      :on-error (lambda (env)
-                  (declare (ignore env))
-                  '(413 (:content-type "text/plain") ("overflow :("))))
+    (body-limit-middleware
+     :max-size (* 50 1024) ; 50kb
+     :on-error (lambda (env)
+                 (declare (ignore env))
+                 '(413 (:content-type "text/plain") ("overflow :("))))
     *raw-app*))
 ```
 
 The error answer can depend on the request, e.g. HTML for htmx and JSON otherwise:
 
 ```lisp
-(with-mw-args *body-limit-middleware*
-  :max-size +max-body-bytes+
-  :on-error (lambda (env)
-              (if (gethash "hx-request" (getf env :headers))
-                  '(413 (:content-type "text/html; charset=utf-8") ("<p>Too large</p>"))
-                  '(413 (:content-type "application/json; charset=utf-8")
-                    ("{\"error\":{\"code\":\"too_large\"}}")))))
+(body-limit-middleware
+ :max-size +max-body-bytes+
+ :on-error (lambda (env)
+             (if (gethash "hx-request" (getf env :headers))
+                 '(413 (:content-type "text/html; charset=utf-8") ("<p>Too large</p>"))
+                 '(413 (:content-type "application/json; charset=utf-8")
+                   ("{\"error\":{\"code\":\"too_large\"}}")))))
 ```
 
 ## Options

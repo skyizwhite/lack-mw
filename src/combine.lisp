@@ -3,6 +3,7 @@
   (:import-from #:cl-ppcre)
   (:export #:mw-some
            #:mw-every
+           #:mw-when
            #:mw-except
            #:mw-condition
            #:unmet-condition))
@@ -93,18 +94,39 @@ is then tried. The last middleware's outcome (response or error) is final."
   (etypecase condition
     (string (let ((scanner (path-pattern-scanner condition)))
               (lambda (env) (ppcre:scan scanner (or (getf env :path-info) "")))))
-    (function condition)))
+    (function condition)
+    (symbol
+     ;; called through the symbol so that a later redefinition is picked up
+     (when (or (keywordp condition) (eq condition t))
+       (error "Invalid condition: ~s" condition))
+     (unless (fboundp condition)
+       (warn "Condition ~s is not a defined function yet" condition))
+     (lambda (env) (funcall condition env)))))
 
-(defun mw-except (condition &rest middlewares)
-  "Return a middleware that applies MIDDLEWARES (composed like MW-EVERY)
-except when CONDITION matches. CONDITION is a path pattern string, a predicate
-on ENV, or a list of those (any match skips the middlewares)."
+(defun conditional-middleware (condition middlewares apply-on-match)
+  "Return a middleware that applies MIDDLEWARES (composed like MW-EVERY) when
+CONDITION matching ENV equals APPLY-ON-MATCH, and calls the app directly
+otherwise. CONDITION is a path pattern string, a predicate on ENV, or a list of
+those (it matches when any of them does)."
   (let* ((conditions (if (listp condition) condition (list condition)))
          (predicates (mapcar #'condition->predicate conditions))
          (composed (apply #'mw-every middlewares)))
     (lambda (app)
       (let ((wrapped (funcall composed app)))
         (lambda (env)
-          (if (some (lambda (p) (funcall p env)) predicates)
-              (funcall app env)
-              (funcall wrapped env)))))))
+          (if (eq (and (some (lambda (p) (funcall p env)) predicates) t)
+                  apply-on-match)
+              (funcall wrapped env)
+              (funcall app env)))))))
+
+(defun mw-when (condition &rest middlewares)
+  "Return a middleware that applies MIDDLEWARES (composed like MW-EVERY)
+only when CONDITION matches. CONDITION is a path pattern string, a predicate
+on ENV, or a list of those (any match applies the middlewares)."
+  (conditional-middleware condition middlewares t))
+
+(defun mw-except (condition &rest middlewares)
+  "Return a middleware that applies MIDDLEWARES (composed like MW-EVERY)
+except when CONDITION matches. CONDITION is a path pattern string, a predicate
+on ENV, or a list of those (any match skips the middlewares)."
+  (conditional-middleware condition middlewares nil))

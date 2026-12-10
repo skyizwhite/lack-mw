@@ -10,9 +10,8 @@ This middleware adds an `ETag` header computed from the response body, and answe
   (:import-from #:ningle)
   (:import-from #:lack)
   (:import-from #:lack-mw
-                #:*etag-middleware*
-                #:+retained-304-headers+
-                #:with-mw-args))
+                #:etag-middleware
+                #:+retained-304-headers+))
 (in-package #:app/main)
 
 (defparameter *raw-app* (make-instance 'ningle:app))
@@ -21,18 +20,18 @@ This middleware adds an `ETag` header computed from the response body, and answe
 
 (defparameter *app*
   (lack:builder
-    *etag-middleware*
+    (etag-middleware)
     *raw-app*))
 
 ;; weak tags, one more header on 304s, and SHA-256
 (defparameter *app*
   (lack:builder
-    (with-mw-args *etag-middleware*
-      :weak t
-      :retained-headers (cons :x-message-retain +retained-304-headers+)
-      :generate-digest (lambda (octets)
-                         (ironclad:byte-array-to-hex-string
-                          (ironclad:digest-sequence :sha256 octets))))
+    (etag-middleware
+     :weak t
+     :retained-headers (cons :x-message-retain +retained-304-headers+)
+     :generate-digest (lambda (octets)
+                        (ironclad:byte-array-to-hex-string
+                         (ironclad:digest-sequence :sha256 octets))))
     *raw-app*))
 ```
 

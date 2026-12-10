@@ -10,12 +10,12 @@
   (:import-from #:quri)
   (:import-from #:lack-mw/helpers/url
                 #:request-url)
-  (:export #:*jwt-middleware*
+  (:export #:jwt-middleware
            #:jwt-payload))
 (in-package #:lack-mw/jwt)
 
 (defun jwt-payload (env)
-  "Returns the verified JWT claims (an alist with string keys) set by *JWT-MIDDLEWARE* / *JWK-MIDDLEWARE*."
+  "Returns the verified JWT claims (an alist with string keys) set by JWT-MIDDLEWARE / JWK-MIDDLEWARE."
   (getf env :lack-mw.jwt-payload))
 
 (defun now ()
@@ -236,14 +236,16 @@ Returns (values claims-alist T) on success, NIL when verification fails."
          :content-type "text/plain; charset=UTF-8")
         ("Unauthorized")))
 
-(defparameter *jwt-middleware*
-  (lambda (app &key secret alg cookie (header-name "Authorization") realm verification)
-    (unless secret
-      (error "JWT auth middleware requires options for \"secret\""))
-    (unless alg
-      (error "JWT auth middleware requires options for \"alg\""))
-    (let* ((alg (normalize-alg alg))
-           (key (to-key secret alg)))
+(defun jwt-middleware (&key secret alg cookie (header-name "Authorization") realm verification)
+  "JWT auth middleware. Verifies a Bearer token (or cookie) with SECRET and ALG,
+and stores the claims in env (see JWT-PAYLOAD)."
+  (unless secret
+    (error "JWT auth middleware requires options for \"secret\""))
+  (unless alg
+    (error "JWT auth middleware requires options for \"alg\""))
+  (let* ((alg (normalize-alg alg))
+         (key (to-key secret alg)))
+    (lambda (app)
       (lambda (env)
         (multiple-value-bind (token description)
             (extract-token env header-name cookie)
@@ -253,6 +255,4 @@ Returns (values claims-alist T) on success, NIL when verification fails."
                 (if ok
                     (funcall app (list* :lack-mw.jwt-payload payload env))
                     (unauthorized-response env realm "invalid_token"
-                                           "token verification failure"))))))))
-  "JWT auth middleware. Verifies a Bearer token (or cookie) with SECRET and ALG,
-and stores the claims in env (see JWT-PAYLOAD).")
+                                           "token verification failure")))))))))

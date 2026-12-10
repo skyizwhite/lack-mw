@@ -6,10 +6,8 @@
                 #:testing-app
                 #:request)
   (:import-from #:cl-ppcre)
-  (:import-from #:lack-mw/utils
-                #:with-mw-args)
   (:import-from #:lack-mw/request-id
-                #:*request-id-middleware*
+                #:request-id-middleware
                 #:request-id
                 #:generate-uuid))
 (in-package #:lack-mw-test/request-id)
@@ -24,7 +22,7 @@
   `(200 (:content-type "text/plain") (,(or (request-id env) "No Request ID"))))
 
 (defun app (&rest args)
-  (lack:builder (apply #'with-mw-args *request-id-middleware* args) #'raw-app))
+  (lack:builder (apply #'request-id-middleware args) #'raw-app))
 
 (deftest request-id
   (testing "should return random request id"

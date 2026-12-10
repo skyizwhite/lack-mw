@@ -9,39 +9,38 @@ This middleware adds the CORS (Cross-Origin Resource Sharing) headers to respons
   (:use #:cl)
   (:import-from #:lack)
   (:import-from #:lack-mw
-                #:*cors-middleware*
-                #:with-mw-args))
+                #:cors-middleware))
 (in-package #:app/main)
 
 (defparameter *app*
   (lack:builder
-    (with-mw-args *cors-middleware*
-      :origin "http://example.com"
-      :allow-headers '("X-Custom-Header" "Upgrade-Insecure-Requests")
-      :allow-methods '("POST" "GET" "OPTIONS")
-      :expose-headers '("Content-Length" "X-Kuma-Revision")
-      :max-age 600
-      :credentials t)
+    (cors-middleware
+     :origin "http://example.com"
+     :allow-headers '("X-Custom-Header" "Upgrade-Insecure-Requests")
+     :allow-methods '("POST" "GET" "OPTIONS")
+     :expose-headers '("Content-Length" "X-Kuma-Revision")
+     :max-age 600
+     :credentials t)
     (lambda (env)
       (declare (ignore env))
       '(200 (:content-type "application/json") ("{\"success\":true}")))))
 ```
 
-With all defaults (`Access-Control-Allow-Origin: *`), pass `*cors-middleware*` as is:
+With all defaults (`Access-Control-Allow-Origin: *`), call it without arguments:
 
 ```lisp
-(lack:builder *cors-middleware* *raw-app*)
+(lack:builder (cors-middleware) *raw-app*)
 ```
 
 An origin can be chosen per request by a function:
 
 ```lisp
-(with-mw-args *cors-middleware*
-  :origin (lambda (origin env)
-            (declare (ignore env))
-            (if (alexandria:ends-with-subseq ".example.com" origin)
-                origin
-                "http://example.com")))
+(cors-middleware
+ :origin (lambda (origin env)
+           (declare (ignore env))
+           (if (alexandria:ends-with-subseq ".example.com" origin)
+               origin
+               "http://example.com")))
 ```
 
 ## Options

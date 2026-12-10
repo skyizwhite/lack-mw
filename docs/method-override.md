@@ -12,8 +12,7 @@ By default the `_method` form field is used:
   (:import-from #:ningle)
   (:import-from #:lack)
   (:import-from #:lack-mw
-                #:*method-override-middleware*
-                #:with-mw-args))
+                #:method-override-middleware))
 (in-package #:app/main)
 
 (defparameter *raw-app* (make-instance 'ningle:app))
@@ -25,16 +24,16 @@ By default the `_method` form field is used:
 ;; </form>
 (defparameter *app*
   (lack:builder
-    *method-override-middleware*
+    (method-override-middleware)
     *raw-app*))
 ```
 
 Other sources:
 
 ```lisp
-(with-mw-args *method-override-middleware* :form "custom-input-name")
-(with-mw-args *method-override-middleware* :header "X-HTTP-Method-Override")
-(with-mw-args *method-override-middleware* :query "_method")   ; POST /posts/1?_method=DELETE
+(method-override-middleware :form "custom-input-name")
+(method-override-middleware :header "X-HTTP-Method-Override")
+(method-override-middleware :query "_method")   ; POST /posts/1?_method=DELETE
 ```
 
 ## Options

@@ -2,7 +2,7 @@
   (:use #:cl)
   (:import-from #:lack/util
                 #:funcall-with-cb)
-  (:export #:*cache-control-middleware*))
+  (:export #:cache-control-middleware))
 (in-package #:lack-mw/cache-control)
 
 (defun prefix-p (prefix path)
@@ -28,8 +28,14 @@
     (multiple-value-bind (value matched) (rule-value rule env res)
       (when matched (return value)))))
 
-(defparameter *cache-control-middleware*
-  (lambda (app &key rules default override)
+(defun cache-control-middleware (&key rules default override)
+  "Sets Cache-Control on responses from an ordered list of rules; the first that
+matches wins. A rule is (MATCHER VALUE &key STATUS): MATCHER is a path prefix string
+or a function of (ENV RESPONSE), VALUE a string or a function of (ENV RESPONSE)
+returning one (NIL sets nothing), STATUS a list of statuses the rule is limited to.
+Options: :RULES, :DEFAULT (value when no rule matches), :OVERRIDE (replace a
+Cache-Control the app already set)."
+  (lambda (app)
     (lambda (env)
       ;; a copy taken before the call: the static middleware strips its prefix from path-info
       (let ((request-env (copy-list env)))
@@ -47,10 +53,4 @@
                                            :unless (eq key :cache-control)
                                              :append (list key val)))
                               (cddr res))
-                       res)))))))))
-  "Sets Cache-Control on responses from an ordered list of rules; the first that
-matches wins. A rule is (MATCHER VALUE &key STATUS): MATCHER is a path prefix string
-or a function of (ENV RESPONSE), VALUE a string or a function of (ENV RESPONSE)
-returning one (NIL sets nothing), STATUS a list of statuses the rule is limited to.
-Options: :RULES, :DEFAULT (value when no rule matches), :OVERRIDE (replace a
-Cache-Control the app already set).")
+                       res))))))))))

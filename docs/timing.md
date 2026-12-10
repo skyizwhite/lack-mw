@@ -9,8 +9,7 @@ This middleware adds a [Server-Timing](https://developer.mozilla.org/en-US/docs/
   (:use #:cl)
   (:import-from #:lack)
   (:import-from #:lack-mw
-                #:with-mw-args
-                #:*timing-middleware*
+                #:timing-middleware
                 #:timing-set-metric
                 #:timing-start
                 #:timing-end
@@ -19,7 +18,7 @@ This middleware adds a [Server-Timing](https://developer.mozilla.org/en-US/docs/
 
 (defparameter *app*
   (lack:builder
-    (with-mw-args *timing-middleware* :cross-origin t)
+    (timing-middleware :cross-origin t)
     (lambda (env)
       ;; value-less metric
       (timing-set-metric env "region" "europe-west3")
@@ -60,7 +59,7 @@ The metric state is stored in the env under `:lack-mw.metric`.
 
 ## Note
 
-- If an outer `*timing-middleware*` is already collecting metrics, an inner one only passes the request through.
+- If an outer `timing-middleware` is already collecting metrics, an inner one only passes the request through.
 - If the response already has a `Server-Timing` or `Timing-Allow-Origin` header, the new value is joined to it with `", "`, like `Headers#append`.
 - Problems are reported with `cl:warn`. You get a warning when the timing middleware is missing, or when you end a timer that does not exist.
 - To time a piece of code, pass a function to `wrap-time` or wrap a body in `with-timing`.

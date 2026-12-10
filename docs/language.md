@@ -9,16 +9,15 @@ This middleware detects the user's preferred language from the query string, coo
   (:use #:cl)
   (:import-from #:lack)
   (:import-from #:lack-mw
-                #:with-mw-args
-                #:*language-middleware*
+                #:language-middleware
                 #:detected-language))
 (in-package #:app/main)
 
 (defparameter *app*
   (lack:builder
-    (with-mw-args *language-middleware*
-      :supported-languages '("en" "ja") ; must include the fallback language
-      :fallback-language "en")
+    (language-middleware
+     :supported-languages '("en" "ja") ; must include the fallback language
+     :fallback-language "en")
     (lambda (env)
       `(200 (:content-type "text/plain")
             (,(format nil "Current language: ~a" (detected-language env)))))))

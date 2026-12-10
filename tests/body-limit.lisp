@@ -10,10 +10,8 @@
                 #:make-request
                 #:request-content)
   (:import-from #:babel)
-  (:import-from #:lack-mw/utils
-                #:with-mw-args)
   (:import-from #:lack-mw/body-limit
-                #:*body-limit-middleware*))
+                #:body-limit-middleware))
 (in-package #:lack-mw-test/body-limit)
 
 (defvar *called* nil)
@@ -43,7 +41,7 @@
 (defparameter *text2* "lisp is so fun and neat")    ; 23 bytes
 
 (deftest body-limit
-  (let ((app (lack:builder (with-mw-args *body-limit-middleware* :max-size 14) #'echo-app)))
+  (let ((app (lack:builder (body-limit-middleware :max-size 14) #'echo-app)))
     (testing "GET request"
       (testing-app app
         (multiple-value-bind (body status) (request "/")
@@ -84,11 +82,11 @@
 
   (testing "custom error handler"
     (let ((app (lack:builder
-                (with-mw-args *body-limit-middleware*
-                  :max-size 15
-                  :on-error (lambda (env)
-                              (declare (ignore env))
-                              (list 413 (list :content-type "text/plain") (list "no"))))
+                (body-limit-middleware
+                 :max-size 15
+                 :on-error (lambda (env)
+                             (declare (ignore env))
+                             (list 413 (list :content-type "text/plain") (list "no"))))
                 (lambda (env)
                   (declare (ignore env))
                   (list 200 (list :content-type "text/plain") (list "yes"))))))
@@ -100,7 +98,7 @@
           (ok (string= body "no"))))))
 
   (testing "Transfer-Encoding takes precedence over Content-Length"
-    (let ((app (lack:builder (with-mw-args *body-limit-middleware* :max-size 10) #'echo-app)))
+    (let ((app (lack:builder (body-limit-middleware :max-size 10) #'echo-app)))
       (ok (= (call app (chunked-env "this is a large content that exceeds 10 bytes"
                                     :content-length 5))
              413))
@@ -108,9 +106,9 @@
       (ok (= (call app (chunked-env "test")) 200))))
 
   (testing "large chunked body is rejected without being read whole"
-    (let ((app (lack:builder (with-mw-args *body-limit-middleware* :max-size 8) #'echo-app)))
+    (let ((app (lack:builder (body-limit-middleware :max-size 8) #'echo-app)))
       (ok (= (call app (chunked-env (make-string 100000 :initial-element #\a))) 413))
       (ng *called*)))
 
   (testing ":max-size is required"
-    (ok (signals (lack:builder *body-limit-middleware* #'echo-app)))))
+    (ok (signals (lack:builder (body-limit-middleware) #'echo-app)))))

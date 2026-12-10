@@ -11,15 +11,14 @@ Block a custom list of user agents:
   (:use #:cl)
   (:import-from #:lack)
   (:import-from #:lack-mw
-                #:with-mw-args
-                #:*ua-blocker-middleware*))
+                #:ua-blocker-middleware))
 (in-package #:app/main)
 
 (defparameter *app*
   (lack:builder
-   (with-mw-args *ua-blocker-middleware* :blocklist '("ForbiddenBot" "Not You"))
+   (ua-blocker-middleware :blocklist '("ForbiddenBot" "Not You"))
    ;; or a regex matching the UPPERCASE User-Agent:
-   ;; (with-mw-args *ua-blocker-middleware* :blocklist "(FORBIDDENBOT|NOT YOU)")
+   ;; (ua-blocker-middleware :blocklist "(FORBIDDENBOT|NOT YOU)")
    (lambda (env)
      (declare (ignore env))
      '(200 (:content-type "text/plain") ("Hello World")))))
@@ -29,7 +28,7 @@ Block all known AI bots:
 
 ```lisp
 (lack:builder
- (with-mw-args *ua-blocker-middleware* :blocklist +ai-bots+)
+ (ua-blocker-middleware :blocklist +ai-bots+)
  *raw-app*)
 ```
 
@@ -37,8 +36,8 @@ Block only the bots known not to respect robots.txt, and serve a robots.txt for 
 
 ```lisp
 (lack:builder
- (with-mw-args *ua-blocker-middleware* :blocklist +non-respecting-ai-bots+)
- *ai-robots-txt-middleware*
+ (ua-blocker-middleware :blocklist +non-respecting-ai-bots+)
+ (ai-robots-txt-middleware)
  *raw-app*)
 ```
 
@@ -57,7 +56,7 @@ Extend the robots.txt with your own rules:
 
 ## API
 
-### `*ua-blocker-middleware*`
+### `ua-blocker-middleware`
 
 | Option | Default | Description |
 |---|---|---|
@@ -65,7 +64,7 @@ Extend the robots.txt with your own rules:
 
 A request without a User-Agent header is let through.
 
-### `*ai-robots-txt-middleware*`
+### `ai-robots-txt-middleware`
 
 Serves `+ai-robots-txt+` as `text/plain`.
 
@@ -82,7 +81,7 @@ Serves `+ai-robots-txt+` as `text/plain`.
 ## Note
 
 - The AI bot lists are lists of strings, matched literally, so a `.` in a name such as `bigsur.ai` is not a wildcard.
-- `*ai-robots-txt-middleware*` is a middleware that answers on `:path` and passes every other request through.
+- `ai-robots-txt-middleware` is a middleware that answers on `:path` and passes every other request through.
 - `src/ua-blocker/ai-bots.lisp` is generated from ai.robots.txt's `robots.json`. To update it:
 
   ```sh

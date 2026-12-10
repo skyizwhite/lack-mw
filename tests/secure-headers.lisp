@@ -6,12 +6,10 @@
                 #:testing-app
                 #:request)
   (:import-from #:cl-ppcre)
-  (:import-from #:lack-mw/utils
-                #:with-mw-args)
   (:import-from #:lack-mw/powered-by
-                #:*powered-by-middleware*)
+                #:powered-by-middleware)
   (:import-from #:lack-mw/secure-headers
-                #:*secure-headers-middleware*
+                #:secure-headers-middleware
                 #:secure-headers-nonce))
 (in-package #:lack-mw-test/secure-headers)
 
@@ -20,7 +18,7 @@
   '(200 (:content-type "text/plain") ("test")))
 
 (defun app (&rest args)
-  (lack:builder (apply #'with-mw-args *secure-headers-middleware* args) #'raw-app))
+  (lack:builder (apply #'secure-headers-middleware args) #'raw-app))
 
 (defmacro with-response ((headers &optional (body (gensym)) (status (gensym)))
                          (app &rest request-args) &body forms)
@@ -78,16 +76,16 @@
 
   (testing "should remove x-powered-by header"
     ;; secure-headers outside powered-by: powered-by sets it first, then it is removed
-    (with-response (headers) ((lack:builder *secure-headers-middleware* *powered-by-middleware* #'raw-app))
+    (with-response (headers) ((lack:builder (secure-headers-middleware) (powered-by-middleware) #'raw-app))
       (ok (null (h headers "X-Powered-By"))))
-    (with-response (headers) ((lack:builder *powered-by-middleware* *secure-headers-middleware* #'raw-app))
+    (with-response (headers) ((lack:builder (powered-by-middleware) (secure-headers-middleware) #'raw-app))
       (ok (equal (h headers "X-Powered-By") "Lack")))
-    (with-response (headers) ((lack:builder (with-mw-args *secure-headers-middleware* :remove-powered-by nil)
-                                            *powered-by-middleware* #'raw-app))
+    (with-response (headers) ((lack:builder (secure-headers-middleware :remove-powered-by nil)
+                                            (powered-by-middleware) #'raw-app))
       (ok (equal (h headers "X-Powered-By") "Lack"))))
 
   (testing "should override Strict-Transport-Security header set by the app"
-    (with-response (headers) ((lack:builder *secure-headers-middleware*
+    (with-response (headers) ((lack:builder (secure-headers-middleware)
                                             (lambda (env)
                                               (declare (ignore env))
                                               '(200 (:strict-transport-security "Lisp") ("ok")))))
@@ -129,7 +127,7 @@
                               "mediasession=(self), deferred-fetch=()")))))
 
   (testing "delayed response"
-    (let* ((mw (funcall *secure-headers-middleware*
+    (let* ((mw (funcall (secure-headers-middleware)
                         (lambda (env)
                           (declare (ignore env))
                           (lambda (responder)
@@ -141,7 +139,7 @@
       (ok (null (getf (second result) :x-powered-by))))))
 
 (defun nonce-app (&rest args)
-  (lack:builder (apply #'with-mw-args *secure-headers-middleware* args)
+  (lack:builder (apply #'secure-headers-middleware args)
                 (lambda (env)
                   `(200 (:content-type "text/plain")
                         (,(format nil "nonce: ~A" (secure-headers-nonce env)))))))
@@ -247,7 +245,7 @@
       (testing (format nil "CSP nonce by app own function (~A)" key)
         (with-response (headers body)
             ((lack:builder
-              (with-mw-args *secure-headers-middleware* key (list :script-src (list "'self'" #'set-nonce)
+              (secure-headers-middleware key (list :script-src (list "'self'" #'set-nonce)
                                                     :style-src (list "'self'" #'set-nonce)))
               (lambda (env)
                 `(200 () (,(format nil "script: ~A, style: ~A"

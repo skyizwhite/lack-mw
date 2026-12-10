@@ -9,14 +9,13 @@ This middleware sets the `X-Powered-By` response header.
   (:use #:cl)
   (:import-from #:lack)
   (:import-from #:lack-mw
-                #:with-mw-args
-                #:*powered-by-middleware*))
+                #:powered-by-middleware))
 (in-package #:app/main)
 
 (defparameter *app*
   (lack:builder
-    *powered-by-middleware*                                  ; X-Powered-By: Lack
-    ;; or: (with-mw-args *powered-by-middleware* :server-name "My Server")
+    (powered-by-middleware)                                  ; X-Powered-By: Lack
+    ;; or: (powered-by-middleware :server-name "My Server")
     (lambda (env)
       (declare (ignore env))
       '(200 (:content-type "text/plain") ("Hello")))))

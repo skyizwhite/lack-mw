@@ -9,31 +9,30 @@ This middleware sets security-related response headers, including an optional Co
   (:use #:cl)
   (:import-from #:lack)
   (:import-from #:lack-mw
-                #:with-mw-args
-                #:*secure-headers-middleware*
+                #:secure-headers-middleware
                 #:secure-headers-nonce))
 (in-package #:app/main)
 
 (defparameter *app*
   (lack:builder
-    (with-mw-args *secure-headers-middleware*
-      :x-frame-options "DENY"
-      :strict-transport-security "max-age=63072000; includeSubDomains; preload"
-      :content-security-policy '(:default-src ("'self'")
-                                 :script-src ("'self'" :nonce)
-                                 :img-src ("'self'" "data:")
-                                 :upgrade-insecure-requests ())
-      :permissions-policy '(:camera nil
-                            :microphone t
-                            :fullscreen ("self")
-                            :payment ("self" "example.com")))
+    (secure-headers-middleware
+     :x-frame-options "DENY"
+     :strict-transport-security "max-age=63072000; includeSubDomains; preload"
+     :content-security-policy '(:default-src ("'self'")
+                                :script-src ("'self'" :nonce)
+                                :img-src ("'self'" "data:")
+                                :upgrade-insecure-requests ())
+     :permissions-policy '(:camera nil
+                           :microphone t
+                           :fullscreen ("self")
+                           :payment ("self" "example.com")))
     (lambda (env)
       `(200 (:content-type "text/html")
             (,(format nil "<script nonce=\"~A\">...</script>"
                       (secure-headers-nonce env)))))))
 ```
 
-Plain `*secure-headers-middleware*` sets the default headers listed below.
+Plain `secure-headers-middleware` sets the default headers listed below.
 
 ## Options
 

@@ -7,12 +7,12 @@
   (:import-from #:lack-mw/helpers/cookie
                 #:parse-cookie
                 #:serialize-cookie)
-  (:export #:*language-middleware*
+  (:export #:language-middleware
            #:detected-language))
 (in-package #:lack-mw/language)
 
 (defun detected-language (env)
-  "Return the language detected by *LANGUAGE-MIDDLEWARE* for this request."
+  "Return the language detected by LANGUAGE-MIDDLEWARE for this request."
   (getf env :lack-mw.language))
 
 (defparameter +detectors+ '(:querystring :cookie :header :path))
@@ -143,39 +143,42 @@
 (defun add-header (res key value)
   (list* (first res) (append (second res) (list key value)) (cddr res)))
 
-(defparameter *language-middleware*
-  (lambda (app &key (order '(:querystring :cookie :header))
-                 (lookup-query-string "lang")
-                 (lookup-cookie "language")
-                 (lookup-from-header-key "accept-language")
-                 (lookup-from-path-index 0)
-                 (caches '(:cookie))
-                 cookie-options
-                 (ignore-case t)
-                 (fallback-language "en")
-                 (supported-languages '("en"))
-                 convert-detected-language
-                 debug)
-    (unless (member fallback-language supported-languages :test #'equal)
-      (error "Fallback language must be included in supported languages"))
-    (when (< lookup-from-path-index 0)
-      (error "Path index must be non-negative"))
-    (unless (every (lambda (d) (member d +detectors+)) order)
-      (error "Invalid detector type in order: ~s" order))
-    (loop for key in cookie-options by #'cddr
-          unless (member key '(:domain :path :same-site :secure :max-age :http-only))
-            do (error "Unknown cookie option: ~s" key))
-    (let ((opts (list :order order
-                      :lookup-query-string lookup-query-string
-                      :lookup-cookie lookup-cookie
-                      :lookup-from-header-key lookup-from-header-key
-                      :lookup-from-path-index lookup-from-path-index
-                      :ignore-case ignore-case
-                      :fallback-language fallback-language
-                      :supported-languages supported-languages
-                      :convert-detected-language convert-detected-language
-                      :debug debug))
-          (cookie-options (merge-plist +default-cookie-options+ cookie-options)))
+(defun language-middleware (&key (order '(:querystring :cookie :header))
+                              (lookup-query-string "lang")
+                              (lookup-cookie "language")
+                              (lookup-from-header-key "accept-language")
+                              (lookup-from-path-index 0)
+                              (caches '(:cookie))
+                              cookie-options
+                              (ignore-case t)
+                              (fallback-language "en")
+                              (supported-languages '("en"))
+                              convert-detected-language
+                              debug)
+  "Language detector middleware. Detects the request language from the query
+string, cookie, Accept-Language header and/or path (see :ORDER), stores it in
+ENV (read it with DETECTED-LANGUAGE) and optionally caches it in a cookie."
+  (unless (member fallback-language supported-languages :test #'equal)
+    (error "Fallback language must be included in supported languages"))
+  (when (< lookup-from-path-index 0)
+    (error "Path index must be non-negative"))
+  (unless (every (lambda (d) (member d +detectors+)) order)
+    (error "Invalid detector type in order: ~s" order))
+  (loop for key in cookie-options by #'cddr
+        unless (member key '(:domain :path :same-site :secure :max-age :http-only))
+          do (error "Unknown cookie option: ~s" key))
+  (let ((opts (list :order order
+                    :lookup-query-string lookup-query-string
+                    :lookup-cookie lookup-cookie
+                    :lookup-from-header-key lookup-from-header-key
+                    :lookup-from-path-index lookup-from-path-index
+                    :ignore-case ignore-case
+                    :fallback-language fallback-language
+                    :supported-languages supported-languages
+                    :convert-detected-language convert-detected-language
+                    :debug debug))
+        (cookie-options (merge-plist +default-cookie-options+ cookie-options)))
+    (lambda (app)
       (lambda (env)
         (multiple-value-bind (lang detected-p) (detect-language env opts)
           (let ((set-cookie
@@ -190,7 +193,4 @@
             (if set-cookie
                 (funcall-with-cb app env
                                  (lambda (res) (add-header res :set-cookie set-cookie)))
-                (funcall app env)))))))
-  "Language detector middleware. Detects the request language from the query
-string, cookie, Accept-Language header and/or path (see :ORDER), stores it in
-ENV (read it with LANGUAGE) and optionally caches it in a cookie.")
+                (funcall app env))))))))

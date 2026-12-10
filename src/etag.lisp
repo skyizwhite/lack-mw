@@ -4,7 +4,7 @@
   (:import-from #:babel)
   (:import-from #:lack/util
                 #:funcall-with-cb)
-  (:export #:*etag-middleware*
+  (:export #:etag-middleware
            #:+retained-304-headers+))
 (in-package #:lack-mw/etag)
 
@@ -70,10 +70,15 @@
         :when (member key retained :test #'string-equal)
           :append (list key val)))
 
-(defparameter *etag-middleware*
-  (lambda (app &key (retained-headers +retained-304-headers+)
-                 weak
-                 (generate-digest #'sha1-digest))
+(defun etag-middleware (&key (retained-headers +retained-304-headers+)
+                          weak
+                          (generate-digest #'sha1-digest))
+  "Adds an ETag header computed from the response body and answers a matching
+If-None-Match on GET, HEAD and QUERY with 304 Not Modified.
+Options: :RETAINED-HEADERS (headers kept on a 304), :WEAK (prefix the tag with W/),
+:GENERATE-DIGEST (function of an octet vector returning the tag's string, SHA-1 hex
+by default; NIL from it means no ETag)."
+  (lambda (app)
     (lambda (env)
       (let ((if-none-match (gethash "if-none-match" (getf env :headers)))
             (method (getf env :request-method)))
@@ -100,9 +105,4 @@
                      (t
                       (let ((headers (copy-list headers)))
                         (setf (getf headers :etag) etag)
-                        (list status headers body))))))))))))
-  "Adds an ETag header computed from the response body and answers a matching
-If-None-Match on GET, HEAD and QUERY with 304 Not Modified.
-Options: :RETAINED-HEADERS (headers kept on a 304), :WEAK (prefix the tag with W/),
-:GENERATE-DIGEST (function of an octet vector returning the tag's string, SHA-1 hex
-by default; NIL from it means no ETag).")
+                        (list status headers body)))))))))))))

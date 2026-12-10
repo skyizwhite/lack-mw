@@ -3,8 +3,8 @@
   (:import-from #:cl-ppcre)
   (:import-from #:lack-mw/ua-blocker/ai-bots
                 #:+ai-robots-txt+)
-  (:export #:*ua-blocker-middleware*
-           #:*ai-robots-txt-middleware*))
+  (:export #:ua-blocker-middleware
+           #:ai-robots-txt-middleware))
 (in-package #:lack-mw/ua-blocker)
 
 (defun blocklist-scanner (blocklist)
@@ -18,22 +18,22 @@ the upcased User-Agent, or a regex string or scanner run on it as is."
                            blocklist))))
     ((or string function) (ppcre:create-scanner blocklist))))
 
-(defparameter *ua-blocker-middleware*
-  (lambda (app &key blocklist)
-    (let ((scanner (blocklist-scanner blocklist)))
+(defun ua-blocker-middleware (&key blocklist)
+  "Middleware answering 403 to requests whose User-Agent matches :BLOCKLIST.
+A regex blocklist should match on UPPERCASE user agents."
+  (let ((scanner (blocklist-scanner blocklist)))
+    (lambda (app)
       (lambda (env)
         (let ((user-agent (gethash "user-agent" (getf env :headers))))
           (if (and scanner user-agent
                    (ppcre:scan scanner (string-upcase user-agent)))
               '(403 (:content-type "text/plain; charset=UTF-8") ("Forbidden"))
-              (funcall app env))))))
-  "Middleware answering 403 to requests whose User-Agent matches :BLOCKLIST.
-A regex blocklist should match on UPPERCASE user agents.")
+              (funcall app env)))))))
 
-(defparameter *ai-robots-txt-middleware*
-  (lambda (app &key (path "/robots.txt"))
+(defun ai-robots-txt-middleware (&key (path "/robots.txt"))
+  "Middleware serving +AI-ROBOTS-TXT+ at :PATH."
+  (lambda (app)
     (lambda (env)
       (if (string= (getf env :path-info) path)
           `(200 (:content-type "text/plain; charset=UTF-8") (,+ai-robots-txt+))
-          (funcall app env))))
-  "Middleware serving +AI-ROBOTS-TXT+ at :PATH.")
+          (funcall app env)))))

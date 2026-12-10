@@ -13,16 +13,15 @@ These middlewares need an HTTP client (dexador, and so OpenSSL through cl+ssl), 
   (:use #:cl)
   (:import-from #:lack)
   (:import-from #:lack-mw
-                #:with-mw-args
-                #:*mount-middleware*)
+                #:mount-middleware)
   (:import-from #:lack-mw/oauth-providers
                 #:oauth-token
                 #:oauth-granted-scopes)
   (:import-from #:lack-mw/oauth-providers/github
-                #:*github-auth-middleware*
+                #:github-auth-middleware
                 #:github-user)
   (:import-from #:lack-mw/oauth-providers/google
-                #:*google-auth-middleware*
+                #:google-auth-middleware
                 #:google-user))
 (in-package #:app/main)
 
@@ -36,18 +35,18 @@ These middlewares need an HTTP client (dexador, and so OpenSSL through cl+ssl), 
 
 (defparameter *app*
   (lack:builder
-   (with-mw-args *mount-middleware* "/auth/github"
+   (mount-middleware "/auth/github"
      (lack:builder
-      (with-mw-args *github-auth-middleware*
-        :client-id "..." :client-secret "..."
-        :scope '("read:user" "user:email")
-        :oauth-app t)
+      (github-auth-middleware
+       :client-id "..." :client-secret "..."
+       :scope '("read:user" "user:email")
+       :oauth-app t)
       (signed-in #'github-user)))
-   (with-mw-args *mount-middleware* "/auth/google"
+   (mount-middleware "/auth/google"
      (lack:builder
-      (with-mw-args *google-auth-middleware*
-        :client-id "..." :client-secret "..."
-        :scope '("openid" "email" "profile"))
+      (google-auth-middleware
+       :client-id "..." :client-secret "..."
+       :scope '("openid" "email" "profile"))
       (signed-in #'google-user)))
    *raw-app*))
 ```
@@ -71,7 +70,7 @@ The user, a hash table of the provider's JSON (parsed by [jzon](https://github.c
 
 ## GitHub (`lack-mw/oauth-providers/github`)
 
-### `*github-auth-middleware*`
+### `github-auth-middleware`
 
 | Option | Default | Description |
 |---|---|---|
@@ -83,7 +82,7 @@ The user, a hash table of the provider's JSON (parsed by [jzon](https://github.c
 
 ## Google (`lack-mw/oauth-providers/google`)
 
-### `*google-auth-middleware*`
+### `google-auth-middleware`
 
 | Option | Default | Description |
 |---|---|---|
@@ -116,4 +115,4 @@ Revokes an access or refresh token. True when Google accepted it.
 - Google's token request is form-encoded with `client_id` and `client_secret`, as Google documents it.
 - GitHub's `redirect_uri` is URL-encoded.
 - Errors are answered directly; no condition is signalled.
-- To add a provider, write a package under `lack-mw/oauth-providers/` that calls `oauth-middleware` with its authorize URL and its fetch function.
+- To add a provider, write a package under `lack-mw/oauth-providers/` whose middleware function returns `(oauth-middleware :authorize-url ... :fetch ... :user-key ...)`.

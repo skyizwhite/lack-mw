@@ -9,13 +9,13 @@
                 #:fetch-json
                 #:query-string
                 #:*http-client*)
-  (:export #:*google-auth-middleware*
+  (:export #:google-auth-middleware
            #:google-user
            #:google-revoke-token))
 (in-package #:lack-mw/oauth-providers/google)
 
 (defun google-user (env)
-  "The Google user signed in with *GOOGLE-AUTH-MIDDLEWARE*, as a hash table of the userinfo JSON."
+  "The Google user signed in with GOOGLE-AUTH-MIDDLEWARE, as a hash table of the userinfo JSON."
   (getf env :lack-mw.google-user))
 
 (defun request-url-without-query (env)
@@ -90,27 +90,25 @@
     (declare (ignore body))
     (eql status 200)))
 
-(defparameter *google-auth-middleware*
-  (lambda (app &key scope client-id client-secret redirect-uri state
-                 login-hint prompt access-type)
-    (unless scope
-      (error ":scope is required in *google-auth-middleware*"))
-    (flet ((redirect-uri (env) (or redirect-uri (request-url-without-query env))))
-      (oauth-middleware
-       app
-       :state state
-       :user-key :lack-mw.google-user
-       :authorize-url (lambda (env state)
-                        (authorize-url state
-                                       :client-id (or client-id (uiop:getenv "GOOGLE_ID"))
-                                       :redirect-uri (redirect-uri env)
-                                       :scope scope :prompt prompt
-                                       :login-hint login-hint :access-type access-type))
-       :fetch (lambda (env code)
-                (let ((client-id (or client-id (uiop:getenv "GOOGLE_ID")))
-                      (client-secret (or client-secret (uiop:getenv "GOOGLE_SECRET"))))
-                  (unless (and client-id client-secret)
-                    (oauth-error "Required parameters were not found. Please provide them to proceed."))
-                  (fetch-user client-id client-secret (redirect-uri env) code))))))
+(defun google-auth-middleware (&key scope client-id client-secret redirect-uri state
+                                 login-hint prompt access-type)
   "Middleware signing the user in with Google. Without a code it redirects to
-Google; back with one, it puts the token and the user in env and calls the app.")
+Google; back with one, it puts the token and the user in env and calls the app."
+  (unless scope
+    (error ":scope is required in google-auth-middleware"))
+  (flet ((redirect-uri (env) (or redirect-uri (request-url-without-query env))))
+    (oauth-middleware
+     :state state
+     :user-key :lack-mw.google-user
+     :authorize-url (lambda (env state)
+                      (authorize-url state
+                                     :client-id (or client-id (uiop:getenv "GOOGLE_ID"))
+                                     :redirect-uri (redirect-uri env)
+                                     :scope scope :prompt prompt
+                                     :login-hint login-hint :access-type access-type))
+     :fetch (lambda (env code)
+              (let ((client-id (or client-id (uiop:getenv "GOOGLE_ID")))
+                    (client-secret (or client-secret (uiop:getenv "GOOGLE_SECRET"))))
+                (unless (and client-id client-secret)
+                  (oauth-error "Required parameters were not found. Please provide them to proceed."))
+                (fetch-user client-id client-secret (redirect-uri env) code))))))

@@ -10,10 +10,8 @@
                 #:base64url-decode)
   (:import-from #:ironclad)
   (:import-from #:babel)
-  (:import-from #:lack-mw/utils
-                #:with-mw-args)
   (:import-from #:lack-mw/jwt
-                #:*jwt-middleware*
+                #:jwt-middleware
                 #:jwt-payload
                 #:jwk-get
                 #:jwk-to-key))
@@ -56,7 +54,7 @@
         (,(or (cdr (assoc "message" (jwt-payload env) :test #'string=)) "no message"))))
 
 (defun build (&rest options)
-  (lack:builder (apply #'with-mw-args *jwt-middleware* options) #'payload-app))
+  (lack:builder (apply #'jwt-middleware options) #'payload-app))
 
 (defmacro with-response ((body status headers) (app path &rest request-args) &body forms)
   `(testing-app ,app
@@ -177,9 +175,9 @@
 
 (deftest options
   (testing "secret and alg are required"
-    (ok (signals (funcall *jwt-middleware* #'payload-app :alg "HS256")))
-    (ok (signals (funcall *jwt-middleware* #'payload-app :secret "a-secret")))
-    (ok (signals (funcall *jwt-middleware* #'payload-app :secret "a-secret" :alg "XX999"))))
+    (ok (signals (jwt-middleware :alg "HS256")))
+    (ok (signals (jwt-middleware :secret "a-secret")))
+    (ok (signals (jwt-middleware :secret "a-secret" :alg "XX999"))))
   (testing "mismatched algorithm is rejected"
     (with-response (body status headers)
         ((build :secret "a-secret" :alg "RS256") "/" :headers (bearer *credential*))

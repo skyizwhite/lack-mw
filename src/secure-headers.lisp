@@ -4,7 +4,7 @@
                 #:funcall-with-cb)
   (:import-from #:ironclad)
   (:import-from #:cl-base64)
-  (:export #:*secure-headers-middleware*
+  (:export #:secure-headers-middleware
            #:secure-headers-nonce
            #:generate-nonce))
 (in-package #:lack-mw/secure-headers)
@@ -134,69 +134,73 @@
 (defun report-to-value (groups)
   (format nil "~{~A~^, ~}" (mapcar #'json-object groups)))
 
-(defparameter *secure-headers-middleware*
-  (lambda (app &key content-security-policy
-                 content-security-policy-report-only
-                 (cross-origin-embedder-policy nil)
-                 (cross-origin-resource-policy t)
-                 (cross-origin-opener-policy t)
-                 (origin-agent-cluster t)
-                 (referrer-policy t)
-                 reporting-endpoints
-                 report-to
-                 (strict-transport-security t)
-                 (x-content-type-options t)
-                 (x-dns-prefetch-control t)
-                 (x-download-options t)
-                 (x-frame-options t)
-                 (x-permitted-cross-domain-policies t)
-                 (x-xss-protection t)
-                 (remove-powered-by t)
-                 permissions-policy)
-    (let* ((options (list :cross-origin-embedder-policy cross-origin-embedder-policy
-                          :cross-origin-resource-policy cross-origin-resource-policy
-                          :cross-origin-opener-policy cross-origin-opener-policy
-                          :origin-agent-cluster origin-agent-cluster
-                          :referrer-policy referrer-policy
-                          :strict-transport-security strict-transport-security
-                          :x-content-type-options x-content-type-options
-                          :x-dns-prefetch-control x-dns-prefetch-control
-                          :x-download-options x-download-options
-                          :x-frame-options x-frame-options
-                          :x-permitted-cross-domain-policies x-permitted-cross-domain-policies
-                          :x-xss-protection x-xss-protection))
-           (static-headers
-             (loop for (key name default) in +headers-map+
-                   for value = (getf options key)
-                   when value
-                     collect (cons name (if (stringp value) value default))))
-           ;; CSP policies: (header-name . parts); rendered once unless dynamic
-           (csp-policies
-             (loop for (name policy) in (list (list "Content-Security-Policy"
-                                                    content-security-policy)
-                                              (list "Content-Security-Policy-Report-Only"
-                                                    content-security-policy-report-only))
-                   when policy
-                     collect (cons name (make-csp-parts policy)))))
-      (loop for (name . parts) in csp-policies
-            unless (csp-dynamic-p parts)
-              do (setf static-headers
-                       (append static-headers (list (cons name (render-csp parts nil))))))
-      (setf csp-policies (remove-if-not #'csp-dynamic-p csp-policies :key #'cdr))
-      (when permissions-policy
-        (setf static-headers
-              (append static-headers
-                      (list (cons "Permissions-Policy"
-                                  (permissions-policy-value permissions-policy))))))
-      (when reporting-endpoints
-        (setf static-headers
-              (append static-headers
-                      (list (cons "Reporting-Endpoints"
-                                  (reporting-endpoints-value reporting-endpoints))))))
-      (when report-to
-        (setf static-headers
-              (append static-headers
-                      (list (cons "Report-To" (report-to-value report-to))))))
+(defun secure-headers-middleware (&key content-security-policy
+                                    content-security-policy-report-only
+                                    (cross-origin-embedder-policy nil)
+                                    (cross-origin-resource-policy t)
+                                    (cross-origin-opener-policy t)
+                                    (origin-agent-cluster t)
+                                    (referrer-policy t)
+                                    reporting-endpoints
+                                    report-to
+                                    (strict-transport-security t)
+                                    (x-content-type-options t)
+                                    (x-dns-prefetch-control t)
+                                    (x-download-options t)
+                                    (x-frame-options t)
+                                    (x-permitted-cross-domain-policies t)
+                                    (x-xss-protection t)
+                                    (remove-powered-by t)
+                                    permissions-policy)
+  "Middleware that sets security-related response headers.
+CSP option values are plists like (:default-src (\"'self'\") :script-src (\"'self'\" :nonce)).
+A source may be :nonce or a function (env directive) returning a string and,
+optionally, a plist of values to add to env as a second value."
+  (let* ((options (list :cross-origin-embedder-policy cross-origin-embedder-policy
+                        :cross-origin-resource-policy cross-origin-resource-policy
+                        :cross-origin-opener-policy cross-origin-opener-policy
+                        :origin-agent-cluster origin-agent-cluster
+                        :referrer-policy referrer-policy
+                        :strict-transport-security strict-transport-security
+                        :x-content-type-options x-content-type-options
+                        :x-dns-prefetch-control x-dns-prefetch-control
+                        :x-download-options x-download-options
+                        :x-frame-options x-frame-options
+                        :x-permitted-cross-domain-policies x-permitted-cross-domain-policies
+                        :x-xss-protection x-xss-protection))
+         (static-headers
+           (loop for (key name default) in +headers-map+
+                 for value = (getf options key)
+                 when value
+                   collect (cons name (if (stringp value) value default))))
+         ;; CSP policies: (header-name . parts); rendered once unless dynamic
+         (csp-policies
+           (loop for (name policy) in (list (list "Content-Security-Policy"
+                                                  content-security-policy)
+                                            (list "Content-Security-Policy-Report-Only"
+                                                  content-security-policy-report-only))
+                 when policy
+                   collect (cons name (make-csp-parts policy)))))
+    (loop for (name . parts) in csp-policies
+          unless (csp-dynamic-p parts)
+            do (setf static-headers
+                     (append static-headers (list (cons name (render-csp parts nil))))))
+    (setf csp-policies (remove-if-not #'csp-dynamic-p csp-policies :key #'cdr))
+    (when permissions-policy
+      (setf static-headers
+            (append static-headers
+                    (list (cons "Permissions-Policy"
+                                (permissions-policy-value permissions-policy))))))
+    (when reporting-endpoints
+      (setf static-headers
+            (append static-headers
+                    (list (cons "Reporting-Endpoints"
+                                (reporting-endpoints-value reporting-endpoints))))))
+    (when report-to
+      (setf static-headers
+            (append static-headers
+                    (list (cons "Report-To" (report-to-value report-to))))))
+    (lambda (app)
       (lambda (env)
         ;; Dynamic CSP values are resolved before calling the app so that
         ;; the nonce is available downstream via (secure-headers-nonce env).
@@ -214,8 +218,4 @@
                      do (setf headers (set-header headers name value)))
                (when remove-powered-by
                  (setf headers (remove-header headers "X-Powered-By")))
-               (list* status headers body))))))))
-  "Middleware that sets security-related response headers.
-CSP option values are plists like (:default-src (\"'self'\") :script-src (\"'self'\" :nonce)).
-A source may be :nonce or a function (env directive) returning a string and,
-optionally, a plist of values to add to env as a second value.")
+               (list* status headers body)))))))))

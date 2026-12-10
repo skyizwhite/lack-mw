@@ -11,10 +11,8 @@
   (:import-from #:ironclad)
   (:import-from #:cl-base64)
   (:import-from #:quri)
-  (:import-from #:lack-mw/utils
-                #:with-mw-args)
   (:import-from #:lack-mw/jwk
-                #:*jwk-middleware*
+                #:jwk-middleware
                 #:jwt-payload)
   (:import-from #:lack-mw/jwt
                 #:jwk-get))
@@ -53,7 +51,7 @@
         (,(or (cdr (assoc "message" (jwt-payload env) :test #'string=)) "no message"))))
 
 (defun build (&rest options)
-  (lack:builder (apply #'with-mw-args *jwk-middleware* options) #'payload-app))
+  (lack:builder (apply #'jwk-middleware options) #'payload-app))
 
 (defmacro with-response ((body status headers) (app path &rest request-args) &body forms)
   `(testing-app ,app
@@ -65,9 +63,9 @@
   `((,name . ,(format nil "~A ~A" scheme token))))
 
 (deftest options
-  (ok (signals (funcall *jwk-middleware* #'payload-app :alg '("RS256"))))
-  (ok (signals (funcall *jwk-middleware* #'payload-app :keys *public-jwks*)))
-  (ok (signals (funcall *jwk-middleware* #'payload-app :keys *public-jwks* :alg '("HS256")))))
+  (ok (signals (jwk-middleware :alg '("RS256"))))
+  (ok (signals (jwk-middleware :keys *public-jwks*)))
+  (ok (signals (jwk-middleware :keys *public-jwks* :alg '("HS256")))))
 
 (deftest allow-anon
   (let ((app (build :keys *public-jwks* :alg '("RS256") :allow-anon t)))

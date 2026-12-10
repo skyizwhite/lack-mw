@@ -5,10 +5,8 @@
   (:import-from #:lack/test
                 #:testing-app
                 #:request)
-  (:import-from #:lack-mw/utils
-                #:with-mw-args)
   (:import-from #:lack-mw/cors
-                #:*cors-middleware*))
+                #:cors-middleware))
 (in-package #:lack-mw-test/cors)
 
 (defun ok-app (env)
@@ -29,50 +27,50 @@
        ,@body)))
 
 (defparameter *api2*
-  (with-mw-args *cors-middleware*
-    :origin "http://example.com"
-    :allow-headers '("X-Custom-Header" "Upgrade-Insecure-Requests")
-    :allow-methods '("POST" "GET" "OPTIONS")
-    :expose-headers '("Content-Length" "X-Kuma-Revision")
-    :max-age 600
-    :credentials t))
+  (cors-middleware
+   :origin "http://example.com"
+   :allow-headers '("X-Custom-Header" "Upgrade-Insecure-Requests")
+   :allow-methods '("POST" "GET" "OPTIONS")
+   :expose-headers '("Content-Length" "X-Kuma-Revision")
+   :max-age 600
+   :credentials t))
 
 (defparameter *api3*
-  (with-mw-args *cors-middleware* :origin '("http://example.com" "http://example.org" "http://example.dev")))
+  (cors-middleware :origin '("http://example.com" "http://example.org" "http://example.dev")))
 
 (defparameter *api4*
-  (with-mw-args *cors-middleware*
-    :origin (lambda (origin env)
-              (declare (ignore env))
-              (let ((suffix ".example.com"))
-                (if (and (> (length origin) (length suffix))
-                         (string= suffix origin :start2 (- (length origin) (length suffix))))
-                    origin
-                    "http://example.com")))))
+  (cors-middleware
+   :origin (lambda (origin env)
+             (declare (ignore env))
+             (let ((suffix ".example.com"))
+               (if (and (> (length origin) (length suffix))
+                        (string= suffix origin :start2 (- (length origin) (length suffix))))
+                   origin
+                   "http://example.com")))))
 
 (defparameter *api7*
-  (with-mw-args *cors-middleware*
-    :origin (lambda (origin env)
-              (declare (ignore env))
-              (if (string= origin "http://example.com") origin "*"))
-    :allow-methods (lambda (origin env)
-                     (declare (ignore env))
-                     (if (string= origin "http://example.com")
-                         '("GET" "HEAD" "POST" "PATCH" "DELETE")
-                         '("GET" "HEAD")))))
+  (cors-middleware
+   :origin (lambda (origin env)
+             (declare (ignore env))
+             (if (string= origin "http://example.com") origin "*"))
+   :allow-methods (lambda (origin env)
+                    (declare (ignore env))
+                    (if (string= origin "http://example.com")
+                        '("GET" "HEAD" "POST" "PATCH" "DELETE")
+                        '("GET" "HEAD")))))
 
 (defparameter *api10*
-  (with-mw-args *cors-middleware* :origin "*" :credentials t))
+  (cors-middleware :origin "*" :credentials t))
 
 (deftest cors
   (testing "GET default"
-    (with-response ((lack:builder *cors-middleware* #'ok-app) "/api/abc")
+    (with-response ((lack:builder (cors-middleware) #'ok-app) "/api/abc")
       (ok (= status 200))
       (ok (equal (header headers "access-control-allow-origin") "*"))
       (ok (null (header headers "vary")))))
 
   (testing "Preflight default"
-    (with-response ((lack:builder *cors-middleware* #'ok-app) "/api/abc"
+    (with-response ((lack:builder (cors-middleware) #'ok-app) "/api/abc"
                     :method :options
                     :headers '(("access-control-request-method" . "QUERY")
                                ("access-control-request-headers" . "X-PINGOTHER, Content-Type")))
@@ -83,7 +81,7 @@
       (ok (equal (header headers "vary") "Access-Control-Request-Headers"))))
 
   (testing "Preflight handles a large Access-Control-Request-Headers value"
-    (with-response ((lack:builder *cors-middleware* #'ok-app) "/api/abc"
+    (with-response ((lack:builder (cors-middleware) #'ok-app) "/api/abc"
                     :method :options
                     :headers `(("access-control-request-headers"
                                 . ,(format nil "x~ax" (make-string 200000 :initial-element #\Space)))))
@@ -127,7 +125,7 @@
       (ok (equal (header headers "vary") "Origin"))))
 
   (testing "Keep original Vary header"
-    (with-response ((lack:builder *cors-middleware* #'vary-app) "/api/vary-header"
+    (with-response ((lack:builder (cors-middleware) #'vary-app) "/api/vary-header"
                     :headers '(("origin" . "http://example.com")))
       (ok (= status 200))
       (ok (equal (header headers "access-control-allow-origin") "*"))
@@ -151,7 +149,7 @@
       (ok (equal (header headers "access-control-allow-origin") "http://example.com"))))
 
   (testing "Should not return duplicate header values"
-    (let ((mw (with-mw-args *cors-middleware* :origin "http://example.com")))
+    (let ((mw (cors-middleware :origin "http://example.com")))
       (with-response ((lack:builder mw mw #'ok-app) "/api6/abc"
                       :headers '(("origin" . "http://example.com")))
         (ok (equal (header headers "access-control-allow-origin") "http://example.com"))
@@ -170,7 +168,7 @@
       (ok (equal (header headers "access-control-allow-methods") "GET,HEAD"))))
 
   (testing "Does not set allow methods when function returns an empty list"
-    (with-response ((lack:builder (with-mw-args *cors-middleware* :allow-methods (lambda (o e)
+    (with-response ((lack:builder (cors-middleware :allow-methods (lambda (o e)
                                                                         (declare (ignore o e))
                                                                         '()))
                                   #'ok-app)
@@ -197,12 +195,12 @@
 
   (testing "Should not reflect an arbitrary Origin with credentials and default origin"
     (dolist (origin '("https://attacker.example" "http://evil.test" "null"))
-      (with-response ((lack:builder (with-mw-args *cors-middleware* :credentials t) #'ok-app) "/api/me"
+      (with-response ((lack:builder (cors-middleware :credentials t) #'ok-app) "/api/me"
                       :headers `(("origin" . ,origin)))
         (ng (equal (header headers "access-control-allow-origin") origin)))))
 
   (testing "Options without origin fall back to wildcard default"
-    (let ((app (lack:builder (with-mw-args *cors-middleware* :allow-methods '("GET" "POST")) #'ok-app)))
+    (let ((app (lack:builder (cors-middleware :allow-methods '("GET" "POST")) #'ok-app)))
       (with-response (app "/api/abc")
         (ok (= status 200))
         (ok (equal (header headers "access-control-allow-origin") "*")))
@@ -223,11 +221,11 @@
       (ok (equal (getf (second got) :vary) "Origin"))))
 
   (testing "koya's delivery CORS"
-    (let ((mw (with-mw-args *cors-middleware*
-                :origin "*"
-                :allow-methods '("GET")
-                :allow-headers '("X-KOYA-DELIVERY-KEY")
-                :max-age 86400)))
+    (let ((mw (cors-middleware
+               :origin "*"
+               :allow-methods '("GET")
+               :allow-headers '("X-KOYA-DELIVERY-KEY")
+               :max-age 86400)))
       (with-response ((lack:builder mw #'ok-app) "/delivery"
                       :method :options
                       :headers '(("origin" . "https://site.example")))

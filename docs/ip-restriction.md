@@ -9,17 +9,16 @@ This middleware limits access to resources based on the client's IP address, usi
   (:use #:cl)
   (:import-from #:lack)
   (:import-from #:lack-mw
-                #:with-mw-args
-                #:*ip-restriction-middleware*))
+                #:ip-restriction-middleware))
 (in-package #:app/main)
 
 (defparameter *app*
   (lack:builder
-    (with-mw-args *ip-restriction-middleware*
-      ;; Block a specific IP and an entire subnet
-      :deny-list '("192.168.0.5" "10.0.0.0/8")
-      ;; Only allow requests from localhost and a private range
-      :allow-list '("127.0.0.1" "::1" "192.168.1.0/24"))
+    (ip-restriction-middleware
+     ;; Block a specific IP and an entire subnet
+     :deny-list '("192.168.0.5" "10.0.0.0/8")
+     ;; Only allow requests from localhost and a private range
+     :allow-list '("127.0.0.1" "::1" "192.168.1.0/24"))
     (lambda (env)
       (declare (ignore env))
       '(200 (:content-type "text/plain") ("Hello!")))))
@@ -28,13 +27,13 @@ This middleware limits access to resources based on the client's IP address, usi
 Behind a reverse proxy, get the address from a header instead:
 
 ```lisp
-(with-mw-args *ip-restriction-middleware*
-  :allow-list '("203.0.113.0/24")
-  :get-ip (lambda (env) (gethash "x-real-ip" (getf env :headers)))
-  :on-error (lambda (remote env)
-              (declare (ignore env))
-              `(403 (:content-type "text/plain")
-                    (,(format nil "Access denied for ~a" (getf remote :addr))))))
+(ip-restriction-middleware
+ :allow-list '("203.0.113.0/24")
+ :get-ip (lambda (env) (gethash "x-real-ip" (getf env :headers)))
+ :on-error (lambda (remote env)
+             (declare (ignore env))
+             `(403 (:content-type "text/plain")
+                   (,(format nil "Access denied for ~a" (getf remote :addr))))))
 ```
 
 ## Rules

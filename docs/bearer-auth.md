@@ -9,13 +9,12 @@ This middleware provides Bearer authentication: requests are accepted only when 
   (:use #:cl)
   (:import-from #:lack)
   (:import-from #:lack-mw
-                #:*bearer-auth-middleware*
-                #:with-mw-args))
+                #:bearer-auth-middleware))
 (in-package #:app/main)
 
 (defparameter *app*
   (lack:builder
-    (with-mw-args *bearer-auth-middleware* :token "lispiscool")
+    (bearer-auth-middleware :token "lispiscool")
     (lambda (env)
       (declare (ignore env))
       '(200 (:content-type "text/plain") ("You are authorized")))))
@@ -24,10 +23,10 @@ This middleware provides Bearer authentication: requests are accepted only when 
 Validating tokens dynamically:
 
 ```lisp
-(with-mw-args *bearer-auth-middleware*
-  :verify-token (lambda (token env)
-                  (declare (ignore env))
-                  (valid-token-p token)))
+(bearer-auth-middleware
+ :verify-token (lambda (token env)
+                 (declare (ignore env))
+                 (valid-token-p token)))
 ```
 
 ## Options

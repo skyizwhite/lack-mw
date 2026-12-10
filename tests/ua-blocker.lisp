@@ -5,11 +5,9 @@
   (:import-from #:lack/test
                 #:testing-app
                 #:request)
-  (:import-from #:lack-mw/utils
-                #:with-mw-args)
   (:import-from #:lack-mw/ua-blocker
-                #:*ua-blocker-middleware*
-                #:*ai-robots-txt-middleware*)
+                #:ua-blocker-middleware
+                #:ai-robots-txt-middleware)
   (:import-from #:lack-mw/ua-blocker/ai-bots
                 #:+ai-bots+
                 #:+non-respecting-ai-bots+
@@ -30,7 +28,7 @@
             (t (error "Unexpected response: ~a ~a" status body))))))
 
 (defun blocker (blocklist)
-  (lack:builder (with-mw-args *ua-blocker-middleware* :blocklist blocklist) (text-app "ok")))
+  (lack:builder (ua-blocker-middleware :blocklist blocklist) (text-app "ok")))
 
 (deftest custom-blocklist
   (let ((app (blocker '("BadBot" "EvilCrawler" "SpamBot"))))
@@ -62,7 +60,7 @@
 
 (deftest empty-and-default
   (ng (blocked-p (blocker '()) "BadBot/1.0"))
-  (ng (blocked-p (lack:builder *ua-blocker-middleware* (text-app "ok")) "BadBot/1.0")))
+  (ng (blocked-p (lack:builder (ua-blocker-middleware) (text-app "ok")) "BadBot/1.0")))
 
 (deftest regex-blocklist
   (let ((app (blocker "BADREGEXBOT|EVILREGEXBOT")))
@@ -72,7 +70,7 @@
   (ok (blocked-p (blocker (ppcre:create-scanner "^CURL/")) "curl/8.0")))
 
 (deftest ai-robots-txt
-  (testing-app (lack:builder *ai-robots-txt-middleware* (text-app "ok"))
+  (testing-app (lack:builder (ai-robots-txt-middleware) (text-app "ok"))
     (multiple-value-bind (body status headers) (request "/robots.txt")
       (ok (eql status 200))
       (ok (string= body +ai-robots-txt+))
@@ -83,6 +81,6 @@
 "))))
     (ok (string= "Disallow: /
 " +ai-robots-txt+ :start2 end)))
-  (testing-app (lack:builder (with-mw-args *ai-robots-txt-middleware* :path "/ai-robots.txt") (text-app "ok"))
+  (testing-app (lack:builder (ai-robots-txt-middleware :path "/ai-robots.txt") (text-app "ok"))
     (ok (string= (request "/ai-robots.txt") +ai-robots-txt+))
     (ok (string= (request "/robots.txt") "ok"))))

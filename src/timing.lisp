@@ -2,7 +2,7 @@
   (:use #:cl)
   (:import-from #:lack/util
                 #:funcall-with-cb)
-  (:export #:*timing-middleware*
+  (:export #:timing-middleware
            #:timing-set-metric
            #:timing-start
            #:timing-end
@@ -22,7 +22,7 @@
 (defun env-metric (env)
   (or (getf env :lack-mw.metric)
       (progn
-        (warn "Metrics not initialized! Please add the `*timing-middleware*` middleware to this route!")
+        (warn "Metrics not initialized! Please add the `timing-middleware` middleware to this route!")
         nil)))
 
 (defun timing-set-metric (env name &optional value-or-description description precision)
@@ -84,15 +84,17 @@
           headers)
         (append headers (list key value)))))
 
-(defparameter *timing-middleware*
-  (lambda (app &key (total t)
-                 (enabled t)
-                 (total-description "Total Response Time")
-                 (auto-end t)
-                 (cross-origin nil))
+(defun timing-middleware (&key (total t)
+                            (enabled t)
+                            (total-description "Total Response Time")
+                            (auto-end t)
+                            (cross-origin nil))
+  "Middleware that adds the Server-Timing response header.
+Use timing-set-metric, timing-start, timing-end, wrap-time and with-timing with the env downstream."
+  (lambda (app)
     (lambda (env)
       (if (getf env :lack-mw.metric)
-          ;; an outer *timing-middleware* is already collecting metrics
+          ;; an outer timing-middleware is already collecting metrics
           (funcall app env)
           (let* ((metrics (make-metric))
                  (env (list* :lack-mw.metric metrics env)))
@@ -116,6 +118,4 @@
                          (setf headers (append-header headers :timing-allow-origin
                                                       (if (stringp origin) origin "*"))))
                        (list* status headers body)))
-                   res)))))))
-  "Middleware that adds the Server-Timing response header.
-Use timing-set-metric, timing-start, timing-end, wrap-time and with-timing with the env downstream.")
+                   res))))))))

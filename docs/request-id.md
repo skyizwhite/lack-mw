@@ -9,14 +9,13 @@ This middleware gives every request an id. Handlers can read it from the env, an
   (:use #:cl)
   (:import-from #:lack)
   (:import-from #:lack-mw
-                #:with-mw-args
-                #:*request-id-middleware*
+                #:request-id-middleware
                 #:request-id))
 (in-package #:app/main)
 
 (defparameter *app*
   (lack:builder
-    (with-mw-args *request-id-middleware* :header-name "X-Request-Id")
+    (request-id-middleware :header-name "X-Request-Id")
     (lambda (env)
       (format t "request id: ~A~%" (request-id env))
       '(200 (:content-type "text/plain") ("Hello")))))

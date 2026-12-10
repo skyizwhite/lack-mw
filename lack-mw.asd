@@ -13,4 +13,3 @@
 (register-system-packages "lack-middleware-session"
                           '(#:lack/middleware/session/state/cookie
                             #:lack/middleware/session/store/memory))
-(register-system-packages "lack-middleware-when" '(#:lack/middleware/when))

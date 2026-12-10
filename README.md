@@ -2,6 +2,19 @@
 
 Middleware collection for [Lack](https://github.com/fukamachi/lack).
 
+## Usage
+
+Every middleware is a function that takes its options and returns a Lack middleware, so it goes straight into `lack:builder` and composes with `mw-some`, `mw-when` and the like:
+
+```lisp
+(lack:builder
+  (accesslog-middleware)
+  (cors-middleware :origin "https://example.com")
+  (mw-when "/admin/*"
+    (basic-auth-middleware :authenticator #'check-password))
+  *app*)
+```
+
 ## Middlewares
 
 - [Lack built-in middlewares](/docs/builtin.md) (re-exported under shorter names)

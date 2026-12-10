@@ -11,13 +11,12 @@ Place it outermost, before the other middlewares, so it catches errors from all 
   (:use #:cl)
   (:import-from #:lack)
   (:import-from #:lack-mw
-                #:with-mw-args
-                #:*recovery-middleware*))
+                #:recovery-middleware))
 (in-package #:app/main)
 
 (defparameter *app*
   (lack:builder
-   (with-mw-args *recovery-middleware* :format :json)
+   (recovery-middleware :format :json)
    ;; other middlewares...
    (lambda (env)
      (declare (ignore env))
@@ -28,8 +27,8 @@ To have the 500 responses logged by an access log, put the access log outside it
 
 ```lisp
 (lack:builder
- *accesslog-middleware*
- *recovery-middleware*
+ (accesslog-middleware)
+ (recovery-middleware)
  *raw-app*)
 ```
 
@@ -37,7 +36,7 @@ Show the error details while developing:
 
 ```lisp
 (lack:builder
- (with-mw-args *recovery-middleware* :dev-mode (equal (uiop:getenv "DEV") "1"))
+ (recovery-middleware :dev-mode (equal (uiop:getenv "DEV") "1"))
  *raw-app*)
 ```
 
@@ -45,16 +44,16 @@ Answer with your own response:
 
 ```lisp
 (lack:builder
- (with-mw-args *recovery-middleware*
-   :on-error (lambda (condition env)
-               (declare (ignore condition env))
-               '(503 (:content-type "text/plain") ("Try again later"))))
+ (recovery-middleware
+  :on-error (lambda (condition env)
+              (declare (ignore condition env))
+              '(503 (:content-type "text/plain") ("Try again later"))))
  *raw-app*)
 ```
 
 ## API
 
-### `*recovery-middleware*`
+### `recovery-middleware`
 
 | Option | Default | Description |
 |---|---|---|
@@ -65,7 +64,7 @@ Answer with your own response:
 
 ## Note
 
-- Unlike clack-errors' `*clack-error-middleware*`, which only answers HTML, this middleware can answer JSON or plain text, takes a logger and a custom response, and never shows error details unless `:dev-mode` is on.
+- Unlike clack-errors' `clack-error-middleware`, which only answers HTML, this middleware can answer JSON or plain text, takes a logger and a custom response, and never shows error details unless `:dev-mode` is on.
 - Only unhandled conditions of type `error` are caught; a `handler-case` further in still wins, and warnings pass through. The backtrace is captured with `handler-bind` at the point of the error, before unwinding.
 - As with clack-errors, a condition of type `error` that is merely `signal`ed, which `signal` would otherwise let return, is caught as well and answered with a 500.
 - Delayed responses (`(lambda (responder) ...)`): an error signalled before the responder is called is answered with a 500 through the responder. Once the responder has been called the response has started and can't be replaced, so the error is logged and re-signalled for the server to handle (usually by closing the connection). Errors signalled after the delayed response function returns, e.g. by a streaming writer called later, are not caught.

@@ -1,8 +1,7 @@
 (uiop:define-package :lack-mw
   (:nicknames #:lack-mw/main)
   (:use #:cl)
-  (:use-reexport #:lack-mw/utils
-                 #:lack-mw/builtin
+  (:use-reexport #:lack-mw/builtin
                  #:lack-mw/bearer-auth
                  #:lack-mw/body-limit
                  #:lack-mw/cache-control

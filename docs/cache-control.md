@@ -17,15 +17,14 @@ Immutable versioned assets, `no-store` for everything else, and keep what the ap
   (:use #:cl)
   (:import-from #:lack)
   (:import-from #:lack-mw
-                #:*cache-control-middleware*
-                #:with-mw-args))
+                #:cache-control-middleware))
 (in-package #:app/main)
 
 (defparameter *app*
   (lack:builder
-    (with-mw-args *cache-control-middleware*
-      :rules '(("/assets/" "public, max-age=31536000, immutable" :status (200)))
-      :default "no-store")
+    (cache-control-middleware
+     :rules '(("/assets/" "public, max-age=31536000, immutable" :status (200)))
+     :default "no-store")
     (:static :path "/assets/" :root #p"assets/")
     *raw-app*))
 ```
@@ -43,10 +42,10 @@ Assets only: immutable when the URL is versioned (`?v=...` or a font), revalidat
 
 (defparameter *app*
   (lack:builder
-    (with-mw-args *cache-control-middleware*
-      :rules '((versioned-asset-p "public, max-age=31536000, immutable" :status (200 304))
-               ("/assets/" "public, max-age=0, must-revalidate" :status (200 304)))
-      :override t)
+    (cache-control-middleware
+     :rules '((versioned-asset-p "public, max-age=31536000, immutable" :status (200 304))
+              ("/assets/" "public, max-age=0, must-revalidate" :status (200 304)))
+     :override t)
     (:static :path "/assets/" :root #p"assets/")
     *raw-app*))
 ```

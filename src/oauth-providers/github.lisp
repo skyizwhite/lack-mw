@@ -9,14 +9,14 @@
                 #:oauth-error
                 #:fetch-json
                 #:query-string)
-  (:export #:*github-auth-middleware*
+  (:export #:github-auth-middleware
            #:github-user))
 (in-package #:lack-mw/oauth-providers/github)
 
 (defparameter +user-agent+ "lack-mw")
 
 (defun github-user (env)
-  "The GitHub user signed in with *GITHUB-AUTH-MIDDLEWARE*, as a hash table of the API's JSON,
+  "The GitHub user signed in with GITHUB-AUTH-MIDDLEWARE, as a hash table of the API's JSON,
 its \"email\" set to the primary address."
   (getf env :lack-mw.github-user))
 
@@ -84,19 +84,17 @@ its \"email\" set to the primary address."
     (setf (gethash "email" user) (primary-email token))
     (list* :user user result)))
 
-(defparameter *github-auth-middleware*
-  (lambda (app &key client-id client-secret scope oauth-app redirect-uri)
-    (oauth-middleware
-     app
-     :user-key :lack-mw.github-user
-     :authorize-url (lambda (env state)
-                      (authorize-url env state
-                                     :client-id (or client-id (uiop:getenv "GITHUB_ID"))
-                                     :scope scope :oauth-app oauth-app :redirect-uri redirect-uri))
-     :fetch (lambda (env code)
-              (declare (ignore env))
-              (fetch-user (or client-id (uiop:getenv "GITHUB_ID"))
-                          (or client-secret (uiop:getenv "GITHUB_SECRET"))
-                          code))))
+(defun github-auth-middleware (&key client-id client-secret scope oauth-app redirect-uri)
   "Middleware signing the user in with GitHub. Without a code it redirects to
-GitHub; back with one, it puts the token and the user in env and calls the app.")
+GitHub; back with one, it puts the token and the user in env and calls the app."
+  (oauth-middleware
+   :user-key :lack-mw.github-user
+   :authorize-url (lambda (env state)
+                    (authorize-url env state
+                                   :client-id (or client-id (uiop:getenv "GITHUB_ID"))
+                                   :scope scope :oauth-app oauth-app :redirect-uri redirect-uri))
+   :fetch (lambda (env code)
+            (declare (ignore env))
+            (fetch-user (or client-id (uiop:getenv "GITHUB_ID"))
+                        (or client-secret (uiop:getenv "GITHUB_SECRET"))
+                        code))))

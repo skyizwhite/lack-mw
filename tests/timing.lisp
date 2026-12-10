@@ -5,10 +5,8 @@
   (:import-from #:lack/test
                 #:testing-app
                 #:request)
-  (:import-from #:lack-mw/utils
-                #:with-mw-args)
   (:import-from #:lack-mw/timing
-                #:*timing-middleware*
+                #:timing-middleware
                 #:timing-set-metric
                 #:timing-start
                 #:timing-end
@@ -46,7 +44,7 @@
 
 (defparameter *app*
   (lack:builder
-   (with-mw-args *timing-middleware* :total-description *total-description*)
+   (timing-middleware :total-description *total-description*)
    #'raw-app))
 
 (defun server-timing (headers)
@@ -86,8 +84,8 @@
 
   (testing "should not be enabled if the outer app has the timing middleware"
     (testing-app (lack:builder
-                  (with-mw-args *timing-middleware* :total-description *total-description*)
-                  *timing-middleware*
+                  (timing-middleware :total-description *total-description*)
+                  (timing-middleware)
                   #'raw-app)
       (multiple-value-bind (body status headers) (request "/")
         (declare (ignore body))
@@ -97,7 +95,7 @@
 
   (testing "duration format"
     (testing-app (lack:builder
-                  (with-mw-args *timing-middleware* :total nil)
+                  (timing-middleware :total nil)
                   (lambda (env)
                     (timing-set-metric env "custom" 23.8 "My custom Metric")
                     (timing-set-metric env "precise" 1.23456 nil 3)
@@ -109,7 +107,7 @@
 
   (testing "auto-end option"
     (flet ((app (&rest args)
-             (lack:builder (apply #'with-mw-args *timing-middleware* args)
+             (lack:builder (apply #'timing-middleware args)
                            (lambda (env) (timing-start env "test") (ok-res "/")))))
       (testing-app (app)
         (multiple-value-bind (body status headers) (request "/")
@@ -125,7 +123,7 @@
   (testing "enabled function"
     (let ((called nil))
       (testing-app (lack:builder
-                    (with-mw-args *timing-middleware* :enabled (lambda (env)
+                    (timing-middleware :enabled (lambda (env)
                                                       (declare (ignore env))
                                                       (setf called t)
                                                       nil))
@@ -138,7 +136,7 @@
 
   (testing "total nil and value-less metric without description"
     (testing-app (lack:builder
-                  (with-mw-args *timing-middleware* :total nil)
+                  (timing-middleware :total nil)
                   (lambda (env) (timing-set-metric env "test") (ok-res "/")))
       (multiple-value-bind (body status headers) (request "/")
         (declare (ignore body))
@@ -147,7 +145,7 @@
 
   (testing "cross-origin"
     (flet ((allow-origin (&rest args)
-             (testing-app (lack:builder (apply #'with-mw-args *timing-middleware* args) #'raw-app)
+             (testing-app (lack:builder (apply #'timing-middleware args) #'raw-app)
                (multiple-value-bind (body status headers)
                    (request "/" :headers '(("origin" . "https://example.com")))
                  (declare (ignore body status))
@@ -167,7 +165,7 @@
       (ok (signals (timing-end env "test") 'warning)))
     (let ((warned nil))
       (testing-app (lack:builder
-                    *timing-middleware*
+                    (timing-middleware)
                     (lambda (env)
                       (handler-bind ((warning (lambda (w)
                                                 (setf warned (princ-to-string w))

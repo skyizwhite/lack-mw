@@ -5,7 +5,7 @@
   (:import-from #:cl-ppcre)
   (:import-from #:lack/util
                 #:funcall-with-cb)
-  (:export #:*cors-middleware*))
+  (:export #:cors-middleware))
 (in-package #:lack-mw/cors)
 
 (defun join (strings)
@@ -31,20 +31,24 @@
              (declare (ignore env))
              (and (member o origin :test #'string=) o)))))
 
-(defparameter *cors-middleware*
-  (lambda (app &key (origin "*")
-                    (allow-methods '("GET" "HEAD" "PUT" "POST" "DELETE" "PATCH" "QUERY"))
-                    (allow-headers '())
-                    max-age
-                    credentials
-                    (expose-headers '()))
-    (let ((find-origin (origin-finder origin))
-          (find-methods (if (functionp allow-methods)
-                            allow-methods
-                            (constantly allow-methods)))
-          (allow-headers-str (and allow-headers (join allow-headers)))
-          (expose-headers-str (and expose-headers (join expose-headers)))
-          (wildcard-p (equal origin "*")))
+(defun cors-middleware (&key (origin "*")
+                             (allow-methods '("GET" "HEAD" "PUT" "POST" "DELETE" "PATCH" "QUERY"))
+                             (allow-headers '())
+                             max-age
+                             credentials
+                             (expose-headers '()))
+  "CORS middleware. Options: :origin (\"*\", a string, a list of strings, or a
+function (origin env) returning the allowed origin or NIL), :allow-methods (a list
+or a function (origin env) returning a list), :allow-headers, :max-age,
+:credentials, :expose-headers."
+  (let ((find-origin (origin-finder origin))
+        (find-methods (if (functionp allow-methods)
+                          allow-methods
+                          (constantly allow-methods)))
+        (allow-headers-str (and allow-headers (join allow-headers)))
+        (expose-headers-str (and expose-headers (join expose-headers)))
+        (wildcard-p (equal origin "*")))
+    (lambda (app)
       (lambda (env)
         (let* ((req-headers (getf env :headers))
                (req-origin (or (gethash "origin" req-headers) ""))
@@ -88,8 +92,4 @@
                          do (setf headers (set-header headers k v)))
                    (unless wildcard-p
                      (setf headers (append-vary headers "Origin")))
-                   (list* status headers body)))))))))
-  "CORS middleware. Options: :origin (\"*\", a string, a list of strings, or a
-function (origin env) returning the allowed origin or NIL), :allow-methods (a list
-or a function (origin env) returning a list), :allow-headers, :max-age,
-:credentials, :expose-headers.")
+                   (list* status headers body))))))))))

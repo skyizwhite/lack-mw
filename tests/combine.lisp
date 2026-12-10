@@ -7,6 +7,7 @@
   (:import-from #:lack-mw/combine
                 #:mw-some
                 #:mw-every
+                #:mw-when
                 #:mw-except
                 #:mw-condition
                 #:unmet-condition))
@@ -127,6 +128,34 @@
     (let ((app (lack:builder (mw-every (pass-through :m1) (pass-through :m2)) *app*)))
       (ok (equal (body (funcall app (generate-env "/x"))) "Hello /x"))
       (ok (equal *calls* '(:m2 :m1))))))
+
+(defun admin-path-p (env)
+  (uiop:string-prefix-p "/admin" (getf env :path-info)))
+
+(deftest mw-when-test
+  (testing "applies middlewares only when the path matches"
+    (let ((mw (mw-when "/admin/*" (pass-through :m1) (pass-through :m2))))
+      (run-mw mw "/admin/users")
+      (ok (equal *calls* '(:m2 :m1)))
+      (ok (equal (body (run-mw mw "/public")) "Hello /public"))
+      (ok (null *calls*))))
+  (testing "patterns and predicates"
+    (let ((mw (mw-when (list "/admin"
+                             (lambda (env) (search "secret" (getf env :path-info))))
+                       (rejecting :auth))))
+      (ok (= (first (run-mw mw "/admin")) 401))
+      (ok (= (first (run-mw mw "/top-secret")) 401))
+      (ok (= (first (run-mw mw "/public")) 200))))
+  (testing "a predicate returning a non-boolean true value"
+    (let ((mw (mw-when (lambda (env) (getf env :path-info)) (rejecting :auth))))
+      (ok (= (first (run-mw mw "/x")) 401))))
+  (testing "a symbol naming a predicate"
+    (let ((mw (mw-when 'admin-path-p (rejecting :auth))))
+      (ok (= (first (run-mw mw "/admin/users")) 401))
+      (ok (= (first (run-mw mw "/public")) 200))))
+  (testing "rejects keywords and warns about undefined functions"
+    (ok (signals (mw-when :admin (rejecting :auth))))
+    (ok (signals (mw-when 'no-such-predicate (rejecting :auth)) 'warning))))
 
 (deftest mw-except-test
   (testing "skips middlewares when the path matches"
