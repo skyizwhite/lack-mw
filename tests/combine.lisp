@@ -162,9 +162,9 @@
     (ok (signals (mw-except '() (rejecting :auth)) 'error))
     (ok (signals (mw-only (list "/admin/.*" nil) (rejecting :auth)) 'error))
     (ok (signals (mw-except (list nil) (rejecting :auth)) 'error))
-    (ok (search "Empty condition"
+    (ok (search "Empty regex"
                 (error-message (lambda () (mw-only "" (rejecting :auth))))))
-    (ok (search "Empty condition"
+    (ok (search "Empty regex"
                 (error-message (lambda () (mw-except (list "/a" "") (rejecting :auth)))))))
   (testing "rejects other invalid conditions with a clear message"
     (ok (search "Invalid condition"

@@ -61,7 +61,7 @@ is then tried. The last middleware's outcome (response or error) is final."
   (typecase condition
     (string
      (when (string= condition "")
-       (error "Empty condition: give a regex, a predicate or a non-empty list of them"))
+       (error "Empty regex: ~s never matches a path" condition))
      (let ((scanner (ppcre:create-scanner
                      `(:sequence :modeless-start-anchor
                                  ,(ppcre:parse-string condition)
