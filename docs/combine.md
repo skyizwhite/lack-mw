@@ -1,6 +1,6 @@
 # combine middleware
 
-`mw-some`, `mw-every`, `mw-when` and `mw-except` combine several middlewares into one, e.g. to build access control rules.
+`mw-some`, `mw-every`, `mw-only` and `mw-except` combine several middlewares into one, e.g. to build access control rules.
 
 ## Usage
 
@@ -33,7 +33,7 @@
 | --- | --- |
 | `(mw-some &rest middlewares)` | Tries each middleware in order and uses the first one that **passes**. |
 | `(mw-every &rest middlewares)` | Applies all middlewares in order (plain composition, first one outermost). |
-| `(mw-when condition &rest middlewares)` | Applies the middlewares (composed like `mw-every`) only when `condition` matches; otherwise the app is called directly. |
+| `(mw-only condition &rest middlewares)` | Applies the middlewares (composed like `mw-every`) only when `condition` matches; otherwise the app is called directly. |
 | `(mw-except condition &rest middlewares)` | Applies the middlewares (composed like `mw-every`) unless `condition` matches, in which case the app is called directly. |
 | `(mw-condition predicate)` | Turns a predicate on `env` into a middleware usable in `mw-some` / `mw-every`: calls the app when true, signals `unmet-condition` when false. |
 
@@ -43,9 +43,9 @@ Like every lack-mw middleware, they are functions returning a middleware, so use
 
 A middleware **passes** when it calls the wrapped app. It **fails** when it returns a response without calling the app (e.g. an auth middleware answering `401`) or signals an error before calling the app; the next middleware is then tried. The last middleware's outcome is final: if every middleware fails, its response is returned or its error is signaled. Errors signaled after the app was called (i.e. by the app or by later middlewares) propagate and never cause other middlewares to be tried.
 
-### `mw-when` / `mw-except` conditions
+### `mw-only` / `mw-except` conditions
 
-`condition` is a path pattern string, a predicate on `env` (a function or a symbol naming one), or a list of them (it matches when any of them does). Path patterns are matched against `:path-info` with this syntax:
+`condition` is a path pattern string, a predicate on `env` (a function or a symbol naming one), or a non-empty list of them (it matches when any of them does). `nil`, an empty list, or `nil` inside the list signals an error. Path patterns are matched against `:path-info` with this syntax:
 
 | Pattern | Matches |
 | --- | --- |
@@ -60,8 +60,8 @@ A middleware **passes** when it calls the wrapped app. It **fails** when it retu
 ## Notes
 
 - Names are prefixed with `mw-` because `some` and `every` are standard CL functions: exporting shadowing symbols would break any package that `:use`s both `cl` and `lack-mw`. `mw-condition` is prefixed for the same reason (`condition` is a CL type) and for consistency.
-- Conditions and middlewares are both functions of one argument and cannot be told apart, so conditions must be wrapped in `mw-condition` for `mw-some` / `mw-every`. `mw-when` and `mw-except` take predicates directly.
+- Conditions and middlewares are both functions of one argument and cannot be told apart, so conditions must be wrapped in `mw-condition` for `mw-some` / `mw-every`. `mw-only` and `mw-except` take predicates directly.
 - A middleware that returns a response without calling the app counts as failing in `mw-some`, because Lack middlewares reject requests by returning a response instead of signalling an error. Conversely, a middleware that returns a delayed response `(lambda (responder) ...)` passes only if it has called the app by the time it returns.
 - For a false condition, `mw-condition` signals `unmet-condition`, which ends up as a server error unless handled.
-- `mw-when` replaces Lack's builtin `lack/middleware/when` (`(:when test middleware)` in `lack:builder`), adding path patterns and several middlewares.
+- `mw-only` replaces Lack's builtin `lack/middleware/when` (`(:when test middleware)` in `lack:builder`), adding path patterns and several middlewares.
 - Path patterns only support the syntax above; a `{regex}` must not contain `/`.

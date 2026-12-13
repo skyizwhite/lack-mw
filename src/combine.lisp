@@ -3,7 +3,7 @@
   (:import-from #:cl-ppcre)
   (:export #:mw-some
            #:mw-every
-           #:mw-when
+           #:mw-only
            #:mw-except
            #:mw-condition
            #:unmet-condition))
@@ -97,7 +97,7 @@ is then tried. The last middleware's outcome (response or error) is final."
     (function condition)
     (symbol
      ;; called through the symbol so that a later redefinition is picked up
-     (when (or (keywordp condition) (eq condition t))
+     (when (or (keywordp condition) (member condition '(t nil)))
        (error "Invalid condition: ~s" condition))
      (unless (fboundp condition)
        (warn "Condition ~s is not a defined function yet" condition))
@@ -108,6 +108,8 @@ is then tried. The last middleware's outcome (response or error) is final."
 CONDITION matching ENV equals APPLY-ON-MATCH, and calls the app directly
 otherwise. CONDITION is a path pattern string, a predicate on ENV, or a list of
 those (it matches when any of them does)."
+  (when (null condition)
+    (error "Empty condition: give a path pattern, a predicate or a non-empty list of them"))
   (let* ((conditions (if (listp condition) condition (list condition)))
          (predicates (mapcar #'condition->predicate conditions))
          (composed (apply #'mw-every middlewares)))
@@ -119,7 +121,7 @@ those (it matches when any of them does)."
               (funcall wrapped env)
               (funcall app env)))))))
 
-(defun mw-when (condition &rest middlewares)
+(defun mw-only (condition &rest middlewares)
   "Return a middleware that applies MIDDLEWARES (composed like MW-EVERY)
 only when CONDITION matches. CONDITION is a path pattern string, a predicate
 on ENV, or a list of those (any match applies the middlewares)."
