@@ -1,5 +1,5 @@
 (defsystem "lack-mw-test"
-  :version "0.5.0"
+  :version "0.6.0"
   :class :package-inferred-system
   :pathname "tests"
   :depends-on ("rove"

@@ -37,10 +37,6 @@
            #:static-middleware))
 (in-package #:lack-mw/builtin)
 
-;;; Lack's built-in middlewares as functions returning a middleware, like the rest
-;;; of lack-mw. Options are passed to the Lack middleware as they are; it is looked
-;;; up when the middleware is applied, so redefining it in Lack is picked up.
-
 (defun lack-middleware (symbol options)
   (lambda (app)
     (apply (symbol-value symbol) app options)))

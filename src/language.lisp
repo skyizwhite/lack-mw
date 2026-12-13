@@ -23,8 +23,6 @@
 (defun trim (s)
   (string-trim '(#\Space #\Tab #\Newline #\Return) s))
 
-;;; Accept-Language
-
 (defun parse-quality (q)
   (cond ((or (null q) (string= q "")) 1)
         ((string= q "NaN") 0)
@@ -39,7 +37,6 @@
                    (t n))))))
 
 (defun parse-accept-language (header)
-  "Return a list of (LANG . Q) sorted by descending quality."
   (let ((values '()))
     (dolist (item (ppcre:split "," header))
       (let* ((parts (ppcre:split ";" item))
@@ -53,8 +50,6 @@
                   (setf q (trim (subseq param (1+ eq-pos)))))))
             (push (cons lang (parse-quality q)) values)))))
     (stable-sort (nreverse values) #'> :key #'cdr)))
-
-;;; Detection
 
 (defun normalize-language (lang opts)
   (when (and lang (string/= lang ""))
@@ -72,7 +67,6 @@
             (let ((exact (position comp supported :test #'string=)))
               (when exact
                 (return-from normalize-language (nth exact supported-languages))))
-            ;; Progressive truncation (RFC 4647 Lookup), longest match wins.
             (let ((best nil) (best-length -1))
               (loop for candidate in supported
                     for original in supported-languages
@@ -120,7 +114,6 @@
        (normalize-language (nth (getf opts :lookup-from-path-index) segments) opts)))))
 
 (defun detect-language (env opts)
-  "Return (values language detected-p)."
   (let ((debug (getf opts :debug)))
     (dolist (detector (getf opts :order) (values (getf opts :fallback-language) nil))
       (handler-case

@@ -14,7 +14,6 @@
   (if (functionp value) (funcall value env res) value))
 
 (defun rule-value (rule env res)
-  "The Cache-Control value RULE gives, and whether it matched."
   (destructuring-bind (matcher value &key status) rule
     (if (and (or (null status) (member (first res) status))
              (if (stringp matcher)
@@ -37,7 +36,6 @@ Options: :RULES, :DEFAULT (value when no rule matches), :OVERRIDE (replace a
 Cache-Control the app already set)."
   (lambda (app)
     (lambda (env)
-      ;; a copy taken before the call: the static middleware strips its prefix from path-info
       (let ((request-env (copy-list env)))
         (funcall-with-cb
          app env

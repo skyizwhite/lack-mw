@@ -32,7 +32,6 @@
     (:kid "test-kid-2" :n "uRVR5DkH22a_FM4RtqvnVxd6QAjdfj8oFYPaxIux7K8oTaBy5YagxTWN0qeKI5lI3nL20cx72XxD_UF4TETCFgfD-XB48cdjnSQlOXXbRPXUX0Rdte48naAt4przAb7ydUxrfvDlbSZe02Du-ZGRzEB6RW6KLFWUvTadI4w33qb2i8hauQuTcRmaIUESt8oytUGS44dXAw3Nqt_NL-e7TRgX5o1u_31Uvet1ofsv6Mx8vxJ6zMdM_AKvzLt2iuoK_8vL4R86CjD3dpal2BwO7RkRl2Wcuf5jxjM4pruJ2RBCpzBieEvSIH8kKHIm9SfTzTDJqRhoXd7KM5jL1GNzyw" :e "AQAB" :d "JCIL50TVClnQQyUJ40JDO0b7mGXCrCNzVWP1ATsOhNkbQrBozfOPDoEqi24m81U5GyiRlBraMPboJRizfhxMUdW5RkjVa8pT4blNRR8DrD5b9C9aJir5DYLYgm1itLwNBKZjNBieicUcbSL29KUdNCWAWW6_rfEVRS1U1zxIKgDUPVd6d7jiIwAKuKvGlMc11RGRZj5eKSNMQyLU5u8Qs_VQuoBRNAyWLZZcHMlAWbh3er7m0jkmUDRdVU0y_n1UAGsr9cAxPwf2HtS5j5R2ahEodatsJynnafYtj6jbOR6jvO3N2Vf-NJ7jVY2-kfv1rJd86KAxD-tIAGx2w1VRTQ")))
 
 (defparameter *asymmetric-fixtures*
-  ;; generated with openssl
   '((:alg "ES256" :jwk (:kty "EC" :crv "P-256" :x "bIGgtHLBRZq0U082jXh7KfdcPYyXqxcxyU2bBe743-o" :y "y3EbN6aC0fsKGsfC5HBV7xquekh7s39r3xoyftxzfVU" :kid "ES256-kid")
   :token "eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6IkVTMjU2LWtpZCJ9.eyJtZXNzYWdlIjoiaGVsbG8gd29ybGQifQ.Mjy-ycvRbN0NeHUbzfPdxG65CCcKqqgDAu9hhtosGoCGsDYlJBlJf44Jyma-RdDnDOiXvDSkkOgkXsHVla1fkg")
     (:alg "ES384" :jwk (:kty "EC" :crv "P-384" :x "t9HM9vLudcQqPJxEHon86Vw3TCMdmojEG3B4klujob0e5hxTGuenBOhwxghIy3gq" :y "zFYWia9fRWeZK61dK81sWHTBkF6i2IPd9vTfozOlkCz_V9JUs1_SMzp7He51-Joc" :kid "ES384-kid")

@@ -11,11 +11,10 @@
 (in-package #:lack-mw/timing)
 
 (defstruct metric
-  (headers '())   ; newest first
-  (timers '()))   ; alist (name description . start), oldest first
+  (headers '())
+  (timers '()))
 
 (defun get-time ()
-  "Current time in milliseconds."
   (/ (float (get-internal-real-time) 1d0)
      (/ internal-time-units-per-second 1000)))
 
@@ -76,7 +75,6 @@
   (if (functionp option) (funcall option env) option))
 
 (defun append-header (headers key value)
-  ;; like Headers#append: join with an existing value
   (let ((existing (getf headers key)))
     (if existing
         (let ((headers (copy-list headers)))
@@ -94,7 +92,6 @@ Use timing-set-metric, timing-start, timing-end, wrap-time and with-timing with 
   (lambda (app)
     (lambda (env)
       (if (getf env :lack-mw.metric)
-          ;; an outer timing-middleware is already collecting metrics
           (funcall app env)
           (let* ((metrics (make-metric))
                  (env (list* :lack-mw.metric metrics env)))

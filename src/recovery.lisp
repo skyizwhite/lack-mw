@@ -13,7 +13,6 @@
     (:text "text/plain; charset=utf-8")))
 
 (defun safe-princ (object)
-  ;; bounded, so a condition holding a circular or huge structure still prints
   (handler-case (let ((*print-readably* nil)
                       (*print-circle* t)
                       (*print-length* 50)
@@ -58,8 +57,6 @@
            "Internal Server Error")))))
 
 (defun call-with-recovery (thunk handle)
-  "Calls THUNK. If an error is left unhandled by THUNK, captures its backtrace,
-unwinds and returns the result of calling HANDLE with the condition and it."
   (multiple-value-bind (condition backtrace)
       (block caught
         (handler-bind ((error (lambda (c)
@@ -83,7 +80,6 @@ built-in one."
                    (error () nil))))
              (error-response (condition backtrace env)
                (log-error condition backtrace env)
-               ;; A failing :on-error or renderer falls back to a static response
                (handler-case
                    (if on-error
                        (funcall on-error condition env)
@@ -106,12 +102,9 @@ built-in one."
                                          (funcall responder r))))
                    (lambda (c bt)
                      (cond
-                       ;; Too late for a 500: log and let the server handle it
                        (started (log-error c bt env)
                                 (error c))
                        (t (let ((answer (error-response c bt env)))
-                            ;; the responder may fail too, e.g. on a closed connection:
-                            ;; nothing more can be sent then
                             (handler-case (if (functionp answer)
                                               (funcall answer responder)
                                               (funcall responder answer))

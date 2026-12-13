@@ -25,11 +25,8 @@ its \"email\" set to the primary address."
           (query-string
            `(("client_id" . ,client-id)
              ("state" . ,state)
-             ;; an OAuth app asks for its scopes here; a GitHub App has them in its settings
              ,@(when oauth-app
                  `(("scope" . ,(format nil "~{~a~^,~}" scope))))
-             ;; an OAuth app has one callback URL, a GitHub App may have several,
-             ;; so a GitHub App is told to come back here
              ,@(unless oauth-app
                  `(("redirect_uri" . ,(or redirect-uri (request-url env)))))))))
 
@@ -39,7 +36,6 @@ its \"email\" set to the primary address."
     ("User-Agent" . ,+user-agent+)))
 
 (defun api-error (json)
-  "The message of an API error answer, or NIL when JSON is not one."
   (and (hash-table-p json) (gethash "message" json)))
 
 (defun token-from-code (client-id client-secret code)

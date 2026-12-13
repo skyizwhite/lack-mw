@@ -23,7 +23,6 @@
     (subseq url 0 (position #\? url))))
 
 (defun option-value (value)
-  "A keyword option such as :select-account as Google spells it, select_account."
   (if (keywordp value)
       (substitute #\_ #\- (string-downcase value))
       value))
@@ -42,7 +41,6 @@
              ("access_type" . ,(option-value access-type))))))
 
 (defun error-message (json)
-  "The message of an error answer, or NIL when JSON is not one."
   (and (hash-table-p json)
        (multiple-value-bind (err found) (gethash "error" json)
          (and found

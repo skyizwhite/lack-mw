@@ -11,7 +11,6 @@
   (list 413 (list :content-type "text/plain; charset=utf-8") (list "Payload Too Large")))
 
 (defun body-exceeds-p (stream max-size)
-  "Reads STREAM (a circular stream) until EOF or past MAX-SIZE, then rewinds it."
   (let ((buffer (make-array 16384 :element-type '(unsigned-byte 8)))
         (size 0))
     (prog1
@@ -35,13 +34,10 @@ to the limit before the app runs."
                               (if (stringp cl) (parse-integer cl :junk-allowed t) cl)))
             (raw-body (getf env :raw-body)))
         (cond
-          ;; Only Content-Length: trust it
           ((and content-length (not chunked))
            (if (> content-length max-size)
                (funcall on-error env)
                (funcall app env)))
-          ;; Transfer-Encoding takes precedence over Content-Length (RFC 7230):
-          ;; read the body up front so the check is final before the app runs
           ((and chunked raw-body)
            (let ((stream (if (typep raw-body 'circular-input-stream)
                              raw-body
@@ -49,5 +45,4 @@ to the limit before the app runs."
              (if (body-exceeds-p stream max-size)
                  (funcall on-error env)
                  (funcall app (list* :raw-body stream env)))))
-          ;; No length headers: there is no body
           (t (funcall app env)))))))

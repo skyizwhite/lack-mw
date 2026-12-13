@@ -61,7 +61,6 @@ or a function (origin env) returning a list), :allow-headers, :max-age,
                          (and expose-headers-str
                               (list :access-control-expose-headers expose-headers-str)))))
           (if (eq (getf env :request-method) :options)
-              ;; Preflight: answered here, never reaches the app
               (let ((headers cors-headers)
                     (methods (funcall find-methods req-origin env))
                     (headers-str

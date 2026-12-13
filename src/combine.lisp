@@ -1,9 +1,10 @@
 (defpackage #:lack-mw/combine
   (:use #:cl)
+  (:import-from #:alexandria)
   (:import-from #:cl-ppcre)
   (:export #:mw-some
            #:mw-every
-           #:mw-when
+           #:mw-only
            #:mw-except
            #:mw-condition
            #:unmet-condition))
@@ -39,8 +40,6 @@ is then tried. The last middleware's outcome (response or error) is final."
                           (funcall app env)))
            (wrapped (mapcar (lambda (mw) (funcall mw tracked-app)) middlewares)))
       (lambda (env)
-        ;; A fresh binding per request; the gensym keeps nested MW-SOMEs apart
-        ;; and the dynamic binding is thread-local.
         (progv (list flag) (list nil)
           (loop for (handler . rest) on wrapped
                 do (setf (symbol-value flag) nil)
@@ -58,75 +57,53 @@ is then tried. The last middleware's outcome (response or error) is final."
                            (return res))))
                 finally (return (funcall app env))))))))
 
-(defun segment-regex (segment)
-  (flet ((literal (str)
-           (format nil "~{~a~^.*~}"
-                   (mapcar #'ppcre:quote-meta-chars
-                           (ppcre:split "\\*" str :limit most-positive-fixnum)))))
-    (multiple-value-bind (match groups)
-        (ppcre:scan-to-strings "^:[A-Za-z0-9_]+(?:\\{(.+)\\})?(\\?)?$" segment)
-      (if match
-          (let ((re (if (aref groups 0) (format nil "(?:~a)" (aref groups 0)) "[^/]+")))
-            (if (aref groups 1)
-                (format nil "(?:/~a)?" re)
-                (format nil "/~a" re)))
-          (format nil "/~a" (literal segment))))))
-
-(defun path-pattern-scanner (pattern)
-  "Compile a path PATTERN such as \"/api/*\", \"/users/:id\",
-\"/posts/:id{[0-9]+}\" or \"/animal/:type?\" into a scanner."
-  (if (string= pattern "*")
-      (ppcre:create-scanner "")
-      (let* ((tail-wildcard (and (> (length pattern) 1)
-                                 (string= "/*" pattern :start2 (- (length pattern) 2))))
-             (body (if tail-wildcard (subseq pattern 0 (- (length pattern) 2)) pattern))
-             (segments (rest (ppcre:split "/" body :limit most-positive-fixnum))))
-        (ppcre:create-scanner
-         ;; when every segment is optional the pattern also matches the root "/"
-         (format nil "^(?:~:[~;/~]~{~a~}~:[~;|/~])~:[~;(?:/.*)?~]$"
-                 (and (null segments) (not tail-wildcard))
-                 (mapcar #'segment-regex segments)
-                 (and segments
-                      (every (lambda (segment) (ppcre:scan "^:.*\\?$" segment)) segments))
-                 tail-wildcard)))))
-
 (defun condition->predicate (condition)
-  (etypecase condition
-    (string (let ((scanner (path-pattern-scanner condition)))
-              (lambda (env) (ppcre:scan scanner (or (getf env :path-info) "")))))
+  (typecase condition
+    (string
+     (when (string= condition "")
+       (error "Empty regex: ~s never matches a path" condition))
+     (let ((scanner (ppcre:create-scanner
+                     `(:sequence :modeless-start-anchor
+                                 ,(ppcre:parse-string condition)
+                                 :modeless-end-anchor-no-newline)
+                     :single-line-mode t)))
+       (lambda (env) (ppcre:scan scanner (or (getf env :path-info) "")))))
     (function condition)
     (symbol
-     ;; called through the symbol so that a later redefinition is picked up
-     (when (or (keywordp condition) (eq condition t))
+     (when (or (keywordp condition)
+               (member condition '(t nil))
+               (macro-function condition)
+               (special-operator-p condition))
        (error "Invalid condition: ~s" condition))
      (unless (fboundp condition)
        (warn "Condition ~s is not a defined function yet" condition))
-     (lambda (env) (funcall condition env)))))
+     (lambda (env) (funcall condition env)))
+    (otherwise (error "Invalid condition: ~s" condition))))
 
 (defun conditional-middleware (condition middlewares apply-on-match)
-  "Return a middleware that applies MIDDLEWARES (composed like MW-EVERY) when
-CONDITION matching ENV equals APPLY-ON-MATCH, and calls the app directly
-otherwise. CONDITION is a path pattern string, a predicate on ENV, or a list of
-those (it matches when any of them does)."
-  (let* ((conditions (if (listp condition) condition (list condition)))
-         (predicates (mapcar #'condition->predicate conditions))
-         (composed (apply #'mw-every middlewares)))
-    (lambda (app)
-      (let ((wrapped (funcall composed app)))
-        (lambda (env)
-          (if (eq (and (some (lambda (p) (funcall p env)) predicates) t)
-                  apply-on-match)
-              (funcall wrapped env)
-              (funcall app env)))))))
+  (when (null condition)
+    (error "Empty condition: give a regex, a predicate or a non-empty list of them"))
+  (let ((conditions (if (listp condition) condition (list condition))))
+    (unless (alexandria:proper-list-p conditions)
+      (error "Invalid condition: ~s" condition))
+    (let ((predicates (mapcar #'condition->predicate conditions))
+          (composed (apply #'mw-every middlewares)))
+      (lambda (app)
+        (let ((wrapped (funcall composed app)))
+          (lambda (env)
+            (if (eq (and (some (lambda (p) (funcall p env)) predicates) t)
+                    apply-on-match)
+                (funcall wrapped env)
+                (funcall app env))))))))
 
-(defun mw-when (condition &rest middlewares)
-  "Return a middleware that applies MIDDLEWARES (composed like MW-EVERY)
-only when CONDITION matches. CONDITION is a path pattern string, a predicate
-on ENV, or a list of those (any match applies the middlewares)."
+(defun mw-only (condition &rest middlewares)
+  "Apply MIDDLEWARES (composed like MW-EVERY) only when CONDITION matches.
+CONDITION is a path regex matching the whole PATH-INFO, a predicate on ENV,
+or a non-empty list of them."
   (conditional-middleware condition middlewares t))
 
 (defun mw-except (condition &rest middlewares)
-  "Return a middleware that applies MIDDLEWARES (composed like MW-EVERY)
-except when CONDITION matches. CONDITION is a path pattern string, a predicate
-on ENV, or a list of those (any match skips the middlewares)."
+  "Apply MIDDLEWARES (composed like MW-EVERY) unless CONDITION matches.
+CONDITION is a path regex matching the whole PATH-INFO, a predicate on ENV,
+or a non-empty list of them."
   (conditional-middleware condition middlewares nil))

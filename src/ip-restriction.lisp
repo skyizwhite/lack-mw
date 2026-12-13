@@ -4,8 +4,6 @@
   (:export #:ip-restriction-middleware))
 (in-package #:lack-mw/ip-restriction)
 
-;;; IP address parsing
-
 (define-condition invalid-ip-address (error)
   ((address :initarg :address :reader invalid-ip-address-address))
   (:report (lambda (c s)
@@ -16,7 +14,6 @@
    "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])$"))
 
 (defun address-type (addr)
-  "Return :ipv4, :ipv6 or NIL."
   (cond ((ppcre:scan +ipv4-scanner+ addr) :ipv4)
         ((find #\: addr) :ipv6)))
 
@@ -28,7 +25,6 @@
           :initial-value 0))
 
 (defun parse-ipv6-groups (str whole allow-ipv4)
-  "Parse colon separated hex groups (last one may be dotted IPv4) into a list of 16-bit ints."
   (if (string= str "")
       '()
       (let* ((parts (ppcre:split ":" str :limit most-positive-fixnum))
@@ -78,8 +74,6 @@
 (defun mapped->ipv4 (n)
   (ldb (byte 32 0) n))
 
-;;; Rule matcher
-
 (defun invalid-rule (rule)
   (error "Invalid rule: ~a" rule))
 
@@ -92,7 +86,6 @@
     n))
 
 (defun build-matcher (rules)
-  "Compile RULES into a predicate on (addr type)."
   (let ((function-rules '())
         (static-ipv4 (make-hash-table))
         (static-ipv6 (make-hash-table))
@@ -151,8 +144,6 @@
             (loop for fn in function-rules
                   thereis (funcall fn (list :addr addr :type type))))))))
 
-;;; Middleware
-
 (defun forbidden ()
   (list 403 (list :content-type "text/plain; charset=UTF-8") (list "Forbidden")))
 
@@ -182,7 +173,6 @@ response for a rejected request (default: 403 \"Forbidden\")."
                              (cond ((funcall deny-matcher addr type) :deny)
                                    ((or (null allow-list) (funcall allow-matcher addr type)) :allow)
                                    (t :deny))
-                           ;; An unparsable remote address is always rejected without on-error.
                            (invalid-ip-address () :invalid))))
                   (ecase decision
                     (:allow (funcall app env))

@@ -1,6 +1,6 @@
 # Lack built-in middlewares
 
-lack-mw re-exports Lack's built-in middlewares as functions under shorter names, so a single `lack-mw` import covers both and they combine with `mw-when`, `mw-some` and the like.
+lack-mw re-exports Lack's built-in middlewares as functions under shorter names, so a single `lack-mw` import covers both and they combine with `mw-only`, `mw-some` and the like.
 
 | lack-mw | Lack |
 |---|---|
@@ -43,5 +43,5 @@ Each function takes the same options as the Lack middleware and returns a middle
 
 - `session-csrf-middleware` is Lack's token based CSRF protection and needs `session-middleware`. lack-mw's own [`origin-csrf-middleware`](/docs/origin-csrf.md) checks the Origin and Sec-Fetch-Site headers instead.
 - The Lack middleware is looked up when the returned middleware is applied, so redefining it in Lack is picked up.
-- `when` is not re-exported: use [`mw-when`](/docs/combine.md), which also takes path patterns and several middlewares.
+- `when` is not re-exported: use [`mw-only`](/docs/combine.md), which also takes path regexes and several middlewares.
 - `dbpool` and `deflater` are not re-exported: they bring heavy dependencies (cl-dbi, libzstd). Use them from Lack directly.

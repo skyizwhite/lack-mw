@@ -4,8 +4,6 @@
            #:request-path))
 (in-package #:lack-mw/helpers/url)
 
-;;; URL helpers for the middlewares. Not re-exported from lack-mw.
-
 (defun request-url (env)
   "The URL of the request in ENV: its scheme, the Host header (or the server name
 and port) and the request URI with its query."

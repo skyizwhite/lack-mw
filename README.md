@@ -4,13 +4,13 @@ Middleware collection for [Lack](https://github.com/fukamachi/lack).
 
 ## Usage
 
-Every middleware is a function that takes its options and returns a Lack middleware, so it goes straight into `lack:builder` and composes with `mw-some`, `mw-when` and the like:
+Every middleware is a function that takes its options and returns a Lack middleware, so it goes straight into `lack:builder` and composes with `mw-some`, `mw-only` and the like:
 
 ```lisp
 (lack:builder
   (accesslog-middleware)
   (cors-middleware :origin "https://example.com")
-  (mw-when "/admin/*"
+  (mw-only "/admin(/.*)?"
     (basic-auth-middleware :authenticator #'check-password))
   *app*)
 ```
