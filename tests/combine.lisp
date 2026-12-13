@@ -160,7 +160,13 @@
     (ok (signals (mw-only nil (rejecting :auth)) 'error))
     (ok (signals (mw-except '() (rejecting :auth)) 'error))
     (ok (signals (mw-only (list "/admin/*" nil) (rejecting :auth)) 'error))
-    (ok (signals (mw-except (list nil) (rejecting :auth)) 'error))))
+    (ok (signals (mw-except (list nil) (rejecting :auth)) 'error)))
+  (testing "rejects other invalid conditions with a clear message"
+    (ok (search "Invalid condition"
+                (error-message (lambda () (mw-only (list "/admin/*" (list "/api/*"))
+                                            (rejecting :auth))))))
+    (ok (search "Invalid condition"
+                (error-message (lambda () (mw-only 42 (rejecting :auth))))))))
 
 (deftest mw-except-test
   (testing "skips middlewares when the path matches"

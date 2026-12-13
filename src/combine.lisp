@@ -73,8 +73,6 @@ is then tried. The last middleware's outcome (response or error) is final."
           (format nil "/~a" (literal segment))))))
 
 (defun path-pattern-scanner (pattern)
-  "Compile a path PATTERN such as \"/api/*\", \"/users/:id\",
-\"/posts/:id{[0-9]+}\" or \"/animal/:type?\" into a scanner."
   (if (string= pattern "*")
       (ppcre:create-scanner "")
       (let* ((tail-wildcard (and (> (length pattern) 1)
@@ -91,7 +89,7 @@ is then tried. The last middleware's outcome (response or error) is final."
                  tail-wildcard)))))
 
 (defun condition->predicate (condition)
-  (etypecase condition
+  (typecase condition
     (string (let ((scanner (path-pattern-scanner condition)))
               (lambda (env) (ppcre:scan scanner (or (getf env :path-info) "")))))
     (function condition)
@@ -101,13 +99,10 @@ is then tried. The last middleware's outcome (response or error) is final."
        (error "Invalid condition: ~s" condition))
      (unless (fboundp condition)
        (warn "Condition ~s is not a defined function yet" condition))
-     (lambda (env) (funcall condition env)))))
+     (lambda (env) (funcall condition env)))
+    (otherwise (error "Invalid condition: ~s" condition))))
 
 (defun conditional-middleware (condition middlewares apply-on-match)
-  "Return a middleware that applies MIDDLEWARES (composed like MW-EVERY) when
-CONDITION matching ENV equals APPLY-ON-MATCH, and calls the app directly
-otherwise. CONDITION is a path pattern string, a predicate on ENV, or a list of
-those (it matches when any of them does)."
   (when (null condition)
     (error "Empty condition: give a path pattern, a predicate or a non-empty list of them"))
   (let* ((conditions (if (listp condition) condition (list condition)))
@@ -122,13 +117,11 @@ those (it matches when any of them does)."
               (funcall app env)))))))
 
 (defun mw-only (condition &rest middlewares)
-  "Return a middleware that applies MIDDLEWARES (composed like MW-EVERY)
-only when CONDITION matches. CONDITION is a path pattern string, a predicate
-on ENV, or a list of those (any match applies the middlewares)."
+  "Apply MIDDLEWARES (composed like MW-EVERY) only when CONDITION matches.
+CONDITION is a path pattern, a predicate on ENV, or a non-empty list of them."
   (conditional-middleware condition middlewares t))
 
 (defun mw-except (condition &rest middlewares)
-  "Return a middleware that applies MIDDLEWARES (composed like MW-EVERY)
-except when CONDITION matches. CONDITION is a path pattern string, a predicate
-on ENV, or a list of those (any match skips the middlewares)."
+  "Apply MIDDLEWARES (composed like MW-EVERY) unless CONDITION matches.
+CONDITION is a path pattern, a predicate on ENV, or a non-empty list of them."
   (conditional-middleware condition middlewares nil))
