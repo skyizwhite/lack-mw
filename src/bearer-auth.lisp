@@ -25,12 +25,9 @@
          (sa (funcall hash-function a))
          (sb (funcall hash-function b)))
     (and (stringp sa) (stringp sb)
-         ;; evaluate both comparisons to avoid short-circuit timing differences
          (let ((hash-equal (constant-time-equal-string sa sb))
                (original-equal (constant-time-equal-string a b)))
            (and hash-equal original-equal)))))
-
-;;; Minimal JSON encoding for object messages
 
 (defun object-pairs (object)
   (cond ((hash-table-p object)
@@ -80,8 +77,6 @@
 
 (defun to-json (value)
   (with-output-to-string (s) (write-json value s)))
-
-;;; Middleware
 
 (defparameter +token-regexp+ (ppcre:create-scanner "^[A-Za-z0-9._~+/-]+=*$"))
 

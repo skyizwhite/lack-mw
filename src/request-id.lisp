@@ -23,7 +23,6 @@
               (subseq hex 16 20) (subseq hex 20 32)))))
 
 (defun valid-id-char-p (c)
-  ;; JS /[\w\-=]/
   (or (char<= #\a c #\z) (char<= #\A c #\Z) (char<= #\0 c #\9)
       (member c '(#\_ #\- #\=))))
 
@@ -49,7 +48,6 @@ The id is available downstream via (request-id env) and is sent back in the resp
            app (list* :lack-mw.request-id req-id env)
            (lambda (res)
              (destructuring-bind (status headers &rest body) res
-               ;; the app may override it
                (if (or (null header-name)
                        (loop for (k) on headers by #'cddr
                              thereis (string-equal k header-name)))

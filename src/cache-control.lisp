@@ -36,7 +36,6 @@ Options: :RULES, :DEFAULT (value when no rule matches), :OVERRIDE (replace a
 Cache-Control the app already set)."
   (lambda (app)
     (lambda (env)
-      ;; a copy taken before the call: the static middleware strips its prefix from path-info
       (let ((request-env (copy-list env)))
         (funcall-with-cb
          app env

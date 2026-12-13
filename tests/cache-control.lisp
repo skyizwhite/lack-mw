@@ -13,8 +13,6 @@
 (defparameter *immutable* "public, max-age=31536000, immutable")
 (defparameter *revalidate* "public, max-age=0, must-revalidate")
 
-;; answers 404 under /missing, sets its own Cache-Control under /media/,
-;; and strips a leading /assets from path-info like the static middleware does
 (defun app (env)
   (let ((path (getf env :path-info)))
     (when (and (>= (length path) 7) (string= "/assets" path :end2 7))

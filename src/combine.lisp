@@ -40,8 +40,6 @@ is then tried. The last middleware's outcome (response or error) is final."
                           (funcall app env)))
            (wrapped (mapcar (lambda (mw) (funcall mw tracked-app)) middlewares)))
       (lambda (env)
-        ;; A fresh binding per request; the gensym keeps nested MW-SOMEs apart
-        ;; and the dynamic binding is thread-local.
         (progv (list flag) (list nil)
           (loop for (handler . rest) on wrapped
                 do (setf (symbol-value flag) nil)
@@ -81,7 +79,6 @@ is then tried. The last middleware's outcome (response or error) is final."
              (body (if tail-wildcard (subseq pattern 0 (- (length pattern) 2)) pattern))
              (segments (rest (ppcre:split "/" body :limit most-positive-fixnum))))
         (ppcre:create-scanner
-         ;; when every segment is optional the pattern also matches the root "/"
          (format nil "^(?:~:[~;/~]~{~a~}~:[~;|/~])~:[~;(?:/.*)?~]$"
                  (and (null segments) (not tail-wildcard))
                  (mapcar #'segment-regex segments)
@@ -99,7 +96,6 @@ is then tried. The last middleware's outcome (response or error) is final."
        (lambda (env) (ppcre:scan scanner (or (getf env :path-info) "")))))
     (function condition)
     (symbol
-     ;; called through the symbol so that a later redefinition is picked up
      (when (or (keywordp condition)
                (member condition '(t nil))
                (macro-function condition)

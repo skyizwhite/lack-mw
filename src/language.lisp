@@ -23,8 +23,6 @@
 (defun trim (s)
   (string-trim '(#\Space #\Tab #\Newline #\Return) s))
 
-;;; Accept-Language
-
 (defun parse-quality (q)
   (cond ((or (null q) (string= q "")) 1)
         ((string= q "NaN") 0)
@@ -53,8 +51,6 @@
             (push (cons lang (parse-quality q)) values)))))
     (stable-sort (nreverse values) #'> :key #'cdr)))
 
-;;; Detection
-
 (defun normalize-language (lang opts)
   (when (and lang (string/= lang ""))
     (handler-case
@@ -71,7 +67,6 @@
             (let ((exact (position comp supported :test #'string=)))
               (when exact
                 (return-from normalize-language (nth exact supported-languages))))
-            ;; Progressive truncation (RFC 4647 Lookup), longest match wins.
             (let ((best nil) (best-length -1))
               (loop for candidate in supported
                     for original in supported-languages

@@ -37,8 +37,8 @@
     (declare (ignore headers))
     (values status (format nil "~{~a~}" body))))
 
-(defparameter *text* "lisp is so fun")              ; 14 bytes
-(defparameter *text2* "lisp is so fun and neat")    ; 23 bytes
+(defparameter *text* "lisp is so fun")
+(defparameter *text2* "lisp is so fun and neat")
 
 (deftest body-limit
   (let ((app (lack:builder (body-limit-middleware :max-size 14) #'echo-app)))

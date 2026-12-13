@@ -16,8 +16,6 @@
 (defconstant +chunk-size+ (* 256 1024))
 
 (defun sha1-digest (octets)
-  ;; digest the body in 256 KiB chunks, each time over the previous digest
-  ;; followed by the chunk
   (let ((result nil))
     (loop :for start :from 0 :below (length octets) :by +chunk-size+
           :for chunk := (subseq octets start (min (length octets) (+ start +chunk-size+)))
@@ -85,7 +83,7 @@ by default; NIL from it means no ETag)."
          app env
          (lambda (res)
            (destructuring-bind (status headers &optional (body nil body-p)) res
-             (if (or (not body-p)       ; streaming response
+             (if (or (not body-p)
                      (not (member method '(:get :head :query)))
                      (not (<= 200 status 299)))
                  res

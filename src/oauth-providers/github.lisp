@@ -25,11 +25,8 @@ its \"email\" set to the primary address."
           (query-string
            `(("client_id" . ,client-id)
              ("state" . ,state)
-             ;; an OAuth app asks for its scopes here; a GitHub App has them in its settings
              ,@(when oauth-app
                  `(("scope" . ,(format nil "~{~a~^,~}" scope))))
-             ;; an OAuth app has one callback URL, a GitHub App may have several,
-             ;; so a GitHub App is told to come back here
              ,@(unless oauth-app
                  `(("redirect_uri" . ,(or redirect-uri (request-url env)))))))))
 

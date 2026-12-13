@@ -75,7 +75,6 @@
       (ok (null (h headers "Permissions-Policy")))))
 
   (testing "should remove x-powered-by header"
-    ;; secure-headers outside powered-by: powered-by sets it first, then it is removed
     (with-response (headers) ((lack:builder (secure-headers-middleware) (powered-by-middleware) #'raw-app))
       (ok (null (h headers "X-Powered-By"))))
     (with-response (headers) ((lack:builder (powered-by-middleware) (secure-headers-middleware) #'raw-app))

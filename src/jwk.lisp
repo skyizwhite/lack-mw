@@ -25,7 +25,6 @@
                     (error () (return-from verify-with-keys nil))))
          (kid (cdr (assoc "kid" headers :test #'equal)))
          (alg (cdr (assoc "alg" headers :test #'equal))))
-    ;; HS* is never in ALLOWED-ALGS, which prevents algorithm confusion attacks.
     (when (and kid alg (member alg allowed-algs :test #'equal))
       (let ((key (find kid keys :key (lambda (k) (jwk-get k "kid")) :test #'equal)))
         (when (and key

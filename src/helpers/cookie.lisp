@@ -6,8 +6,6 @@
            #:serialize-cookie))
 (in-package #:lack-mw/helpers/cookie)
 
-;;; Cookie parsing and serializing for the middlewares. Not re-exported from lack-mw.
-
 (defun trim (s)
   (string-trim '(#\Space #\Tab #\Newline #\Return) s))
 

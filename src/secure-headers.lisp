@@ -121,7 +121,6 @@
         (t (json-string (princ-to-string value)))))
 
 (defun json-object (plist)
-  ;; :max-age -> "max_age" in Report-To keys
   (format nil "{~{~A~^,~}}"
           (loop for (k v) on plist by #'cddr
                 collect (format nil "~A:~A"
@@ -170,7 +169,6 @@ optionally, a plist of values to add to env as a second value."
                  for value = (getf options key)
                  when value
                    collect (cons name (if (stringp value) value default))))
-         ;; CSP policies: (header-name . parts); rendered once unless dynamic
          (csp-policies
            (loop for (name policy) in (list (list "Content-Security-Policy"
                                                   content-security-policy)
@@ -199,8 +197,6 @@ optionally, a plist of values to add to env as a second value."
                     (list (cons "Report-To" (report-to-value report-to))))))
     (lambda (app)
       (lambda (env)
-        ;; Dynamic CSP values are resolved before calling the app so that
-        ;; the nonce is available downstream via (secure-headers-nonce env).
         (let ((headers-to-set static-headers))
           (loop for (name . parts) in csp-policies
                 do (multiple-value-bind (value new-env) (render-csp parts env)

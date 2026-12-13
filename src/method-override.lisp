@@ -13,8 +13,6 @@
 (in-package #:lack-mw/method-override)
 
 (defun method-keyword (name)
-  ;; FIND-SYMBOL rather than INTERN: a method no one routes on has no keyword,
-  ;; and interning arbitrary client input would grow the keyword package
   (and (stringp name)
        (plusp (length name))
        (find-symbol (string-upcase name) :keyword)))
@@ -26,8 +24,6 @@
   (let ((content-type (or (getf env :content-type) "")))
     (when (or (starts-with-subseq "multipart/form-data" content-type)
               (starts-with-subseq "application/x-www-form-urlencoded" content-type))
-      ;; lack/request parses the body, rewinds :raw-body and caches the
-      ;; parameters in env for the requests made downstream
       (let* ((params (request-body-parameters (make-request env)))
              (method (method-keyword (cdr (assoc name params :test #'equal)))))
         (when method

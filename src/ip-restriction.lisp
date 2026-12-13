@@ -4,8 +4,6 @@
   (:export #:ip-restriction-middleware))
 (in-package #:lack-mw/ip-restriction)
 
-;;; IP address parsing
-
 (define-condition invalid-ip-address (error)
   ((address :initarg :address :reader invalid-ip-address-address))
   (:report (lambda (c s)
@@ -75,8 +73,6 @@
 
 (defun mapped->ipv4 (n)
   (ldb (byte 32 0) n))
-
-;;; Rule matcher
 
 (defun invalid-rule (rule)
   (error "Invalid rule: ~a" rule))
@@ -148,8 +144,6 @@
             (loop for fn in function-rules
                   thereis (funcall fn (list :addr addr :type type))))))))
 
-;;; Middleware
-
 (defun forbidden ()
   (list 403 (list :content-type "text/plain; charset=UTF-8") (list "Forbidden")))
 
@@ -179,7 +173,6 @@ response for a rejected request (default: 403 \"Forbidden\")."
                              (cond ((funcall deny-matcher addr type) :deny)
                                    ((or (null allow-list) (funcall allow-matcher addr type)) :allow)
                                    (t :deny))
-                           ;; An unparsable remote address is always rejected without on-error.
                            (invalid-ip-address () :invalid))))
                   (ecase decision
                     (:allow (funcall app env))

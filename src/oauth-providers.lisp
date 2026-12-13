@@ -12,17 +12,12 @@
            #:oauth-refresh-token
            #:oauth-granted-scopes
            #:*http-client*
-           ;; for providers
            #:oauth-middleware
            #:oauth-error
            #:fetch-json
            #:query-string
            #:generate-state))
 (in-package #:lack-mw/oauth-providers)
-
-;;; The flow shared by the providers in lack-mw/oauth-providers/*: redirect to the
-;;; provider with a state kept in a cookie, then, back with a code, check the state,
-;;; let the provider fetch the token and the user, and put them in env.
 
 (defun oauth-token (env)
   "The access token as (:token string :expires-in seconds)."
@@ -45,7 +40,6 @@
 
 (defun generate-state ()
   "32 random bytes in base64url, the anti-CSRF state of the flow (RFC 6749 10.12)."
-  ;; cl-base64 pads a URI-safe string with "."
   (string-right-trim "." (cl-base64:usb8-array-to-base64-string (ironclad:random-data 32) :uri t)))
 
 (defun query-string (params)
@@ -59,7 +53,6 @@
                     (dex:request url :method method :headers headers :content content
                                      :force-string t)
                   (values body status))
-    ;; an error status still carries the provider's JSON explaining it
     (dex:http-request-failed (e)
       (values (dex:response-body e) (dex:response-status e)))))
 

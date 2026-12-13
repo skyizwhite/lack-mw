@@ -31,8 +31,6 @@
 (defun alg-name (alg)
   (if (eq alg :eddsa) "EdDSA" (symbol-name alg)))
 
-;;; JWK
-
 (defun jwk-get (jwk name)
   (cond ((hash-table-p jwk) (values (gethash name jwk)))
         ((and (consp jwk) (consp (first jwk)))
@@ -78,8 +76,6 @@
         ((or (hash-table-p secret) (consp secret)) (jwk-to-key secret))
         (t secret)))
 
-;;; Verification
-
 (defun verify-local (alg key message signature)
   (case alg
     ((:hs256 :hs384 :hs512)
@@ -100,7 +96,6 @@
       (handler-bind ((warning #'muffle-warning))
         (if (member alg '(:rs256 :rs384 :rs512 :ps256 :ps384 :ps512))
             (progn (jose/jws:verify alg key token) t)
-            ;; jose supports neither ES*/EdDSA nor constant-time HMAC comparison
             (multiple-value-bind (headers payload signature)
                 (jose/jws:decode-token token)
               (declare (ignore payload))
@@ -137,7 +132,6 @@
     (when (and (= (count #\. token) 2)
                (verify-signature alg (to-key key alg) token))
       (multiple-value-bind (claims headers)
-          ;; keep numeric claims (e.g. fractional exp) precise
           (handler-case (let ((*read-default-float-format* 'double-float))
                           (jose:inspect-token token))
             (error () (return-from verify-jwt nil)))
@@ -146,8 +140,6 @@
                      (or (null typ) (equal (cdr typ) "JWT"))
                      (apply #'check-claims claims verification))
             (values claims t)))))))
-
-;;; Request helpers
 
 (defun header (env name)
   (let ((headers (getf env :headers)))

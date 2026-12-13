@@ -9,7 +9,6 @@
   :depends-on ("lack-mw/main")
   :in-order-to ((test-op (test-op "lack-mw-test"))))
 
-;; packages lack defines without a system of the same name
 (register-system-packages "lack-middleware-session"
                           '(#:lack/middleware/session/state/cookie
                             #:lack/middleware/session/store/memory))

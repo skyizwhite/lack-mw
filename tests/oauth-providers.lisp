@@ -24,8 +24,6 @@
                 #:google-revoke-token))
 (in-package #:lack-mw-test/oauth-providers)
 
-;;; The providers' answers
-
 (defparameter +code+ "4/0AfJohXl9tS46EmTA6u9x3pJQiyCNyahx4DLJaeJelzJ0E5KkT4qJmCtjq9n3FxBvO40ofg")
 (defparameter +access-token+ "15d42a4d-1948-4de4-ba78-b8a893feaf45")
 

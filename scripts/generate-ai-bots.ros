@@ -3,11 +3,6 @@
 #|
 exec ros -Q -- $0 "$@"
 |#
-;;; Regenerates src/ua-blocker/ai-bots.lisp from ai.robots.txt's robots.json.
-;;;
-;;;   qlot exec ros scripts/generate-ai-bots.ros [robots.json]
-;;;
-;;; Without an argument, robots.json is downloaded with curl.
 (progn
   (ros:ensure-asdf)
   (ql:quickload :yason :silent t))
@@ -27,7 +22,6 @@ exec ros -Q -- $0 "$@"
   (let ((text (if path
                   (uiop:read-file-string path)
                   (uiop:run-program (list "curl" "-fsSL" *robots-json-url*) :output :string))))
-    ;; an alist keeps the bots in the file's order
     (yason:parse text :object-as :alist)))
 
 (defun respects-robots-txt-p (info)

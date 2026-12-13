@@ -4,8 +4,6 @@
            #:escape-json))
 (in-package #:lack-mw/helpers/escape)
 
-;;; String escaping for the middlewares. Not re-exported from lack-mw.
-
 (defun escape-html (string)
   "STRING with & < > \" ' replaced by character references, safe in HTML text
 and quoted attribute values."
