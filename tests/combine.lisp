@@ -228,7 +228,8 @@
       (ok (= (first (funcall (funcall mw *app*)
                              (list* :path-info (format nil "/admin/~%users")
                                     (generate-env "/"))))
-             401))))
+             401))
+      (ok (equal *calls* '(:auth)))))
   (testing "alternations stay anchored"
     (let ((mw (mw-except "/a|/b" (rejecting :auth))))
       (ok (= (first (run-mw mw "/a")) 200))
