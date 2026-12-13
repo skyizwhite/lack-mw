@@ -86,12 +86,22 @@ is then tried. The last middleware's outcome (response or error) is final."
                       (every (lambda (segment) (ppcre:scan "^:.*\\?$" segment)) segments))
                  tail-wildcard)))))
 
+(defun check-path-pattern (pattern)
+  (unless (or (string= pattern "*")
+              (alexandria:starts-with-subseq "/" pattern))
+    (error "Invalid path pattern (must start with /): ~s" pattern))
+  (loop with depth = 0
+        for char across pattern
+        do (case char
+             (#\{ (incf depth))
+             (#\} (decf depth))
+             (#\/ (when (plusp depth)
+                    (error "Invalid path pattern ({regex} must not contain /): ~s" pattern))))))
+
 (defun condition->predicate (condition)
   (typecase condition
     (string
-     (unless (or (string= condition "*")
-                 (alexandria:starts-with-subseq "/" condition))
-       (error "Invalid path pattern (must start with /): ~s" condition))
+     (check-path-pattern condition)
      (let ((scanner (path-pattern-scanner condition)))
        (lambda (env) (ppcre:scan scanner (or (getf env :path-info) "")))))
     (function condition)

@@ -171,13 +171,26 @@
                 (error-message (lambda () (mw-except (cons "/admin/*" "/billing/*")
                                             (rejecting :auth)))))))
   (testing "rejects path patterns not starting with /"
-    (ok (signals (mw-except "public/*" (rejecting :auth)) 'error))
-    (ok (signals (mw-only (list "/admin/*" "users/:id") (rejecting :auth)) 'error))
-    (ok (signals (mw-only "" (rejecting :auth)) 'error)))
+    (ok (search "must start with /"
+                (error-message (lambda () (mw-except "public/*" (rejecting :auth))))))
+    (ok (search "must start with /"
+                (error-message (lambda () (mw-only (list "/admin/*" "users/:id")
+                                            (rejecting :auth))))))
+    (ok (search "must start with /"
+                (error-message (lambda () (mw-only "" (rejecting :auth)))))))
+  (testing "rejects {regex} containing /"
+    (ok (search "must not contain /"
+                (error-message (lambda () (mw-only "/files/:p{.+/.+}" (rejecting :auth))))))
+    (ok (search "must not contain /"
+                (error-message (lambda () (mw-only "/x/:p{\\d{2}/y}" (rejecting :auth))))))
+    (ok (mw-only "/posts/:id{[0-9]{2,}}" (rejecting :auth))))
   (testing "rejects macros and special operators"
-    (ok (signals (mw-only 'when (rejecting :auth)) 'error))
-    (ok (signals (mw-only 'if (rejecting :auth)) 'error))
-    (ok (signals (mw-only '(lambda (env) env) (rejecting :auth)) 'error))))
+    (ok (search "Invalid condition"
+                (error-message (lambda () (mw-only 'when (rejecting :auth))))))
+    (ok (search "Invalid condition"
+                (error-message (lambda () (mw-only 'if (rejecting :auth))))))
+    (ok (search "Invalid condition"
+                (error-message (lambda () (mw-only '(lambda (env) env) (rejecting :auth))))))))
 
 (deftest mw-except-test
   (testing "skips middlewares when the path matches"
