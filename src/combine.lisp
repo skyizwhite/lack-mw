@@ -63,7 +63,8 @@ is then tried. The last middleware's outcome (response or error) is final."
      (let ((scanner (ppcre:create-scanner
                      `(:sequence :modeless-start-anchor
                                  ,(ppcre:parse-string condition)
-                                 :modeless-end-anchor-no-newline))))
+                                 :modeless-end-anchor-no-newline)
+                     :single-line-mode t)))
        (lambda (env) (ppcre:scan scanner (or (getf env :path-info) "")))))
     (function condition)
     (symbol

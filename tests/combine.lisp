@@ -222,6 +222,13 @@
       (ok (= (first (run-mw mw "/admin")) 401)))
     (let ((mw (mw-except ".*" (rejecting :auth))))
       (ok (= (first (run-mw mw "/anything")) 200))))
+  (testing ". matches a newline too"
+    (let ((mw (mw-only "/admin(/.*)?" (rejecting :auth))))
+      (setf *calls* nil)
+      (ok (= (first (funcall (funcall mw *app*)
+                             (list* :path-info (format nil "/admin/~%users")
+                                    (generate-env "/"))))
+             401))))
   (testing "alternations stay anchored"
     (let ((mw (mw-except "/a|/b" (rejecting :auth))))
       (ok (= (first (run-mw mw "/a")) 200))

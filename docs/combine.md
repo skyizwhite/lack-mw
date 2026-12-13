@@ -59,7 +59,7 @@ A path regex is a string in [CL-PPCRE](https://edicl.github.io/cl-ppcre/) syntax
 | `"/files/[^/]+\\.png"` | `/files/a.png`, but not `/files/a/b.png` |
 
 - `/path` and `/path/` are different paths. Put [`trim-trailing-slash-middleware` or `append-trailing-slash-middleware`](/docs/trailing-slash.md) in front to normalize them if needed.
-- Characters such as `.`, `*`, `+`, `?`, `(` and `[` are regex syntax: `.` matches any character, and `*` is a quantifier, not a wildcard (`"/admin/*"` means `/admin` followed by any number of `/`). To match them literally, escape each with `\\` in a Lisp string (`"/favicon\\.ico"`), or escape a whole string with `cl-ppcre:quote-meta-chars` (`(ppcre:quote-meta-chars "/favicon.ico")`).
+- Characters such as `.`, `*`, `+`, `?`, `(` and `[` are regex syntax: `.` matches any character (newlines included), and `*` is a quantifier, not a wildcard (`"/admin/*"` means `/admin` followed by any number of `/`). To match them literally, escape each with `\\` in a Lisp string (`"/favicon\\.ico"`), or escape a whole string with `cl-ppcre:quote-meta-chars` (`(ppcre:quote-meta-chars "/favicon.ico")`).
 - An invalid regex signals `cl-ppcre:ppcre-syntax-error` when the middleware is built.
 
 ## Notes
