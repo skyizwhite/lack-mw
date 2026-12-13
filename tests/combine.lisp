@@ -178,12 +178,30 @@
                                             (rejecting :auth))))))
     (ok (search "must start with /"
                 (error-message (lambda () (mw-only "" (rejecting :auth)))))))
-  (testing "rejects {regex} containing /"
-    (ok (search "must not contain /"
-                (error-message (lambda () (mw-only "/files/:p{.+/.+}" (rejecting :auth))))))
-    (ok (search "must not contain /"
-                (error-message (lambda () (mw-only "/x/:p{\\d{2}/y}" (rejecting :auth))))))
-    (ok (mw-only "/posts/:id{[0-9]{2,}}" (rejecting :auth))))
+  (testing "rejects malformed parameter segments"
+    (dolist (pattern '("/files/:p{.+/.+}"
+                       "/x/:p{\\d{2}/y}"
+                       "/a}/:p{.+/.+}"
+                       "/a/:p{[0-9]+/b"
+                       "/a/:p{[0-9]+"
+                       "/posts/:id{}"
+                       "/posts/:id{\\d+}x"))
+      (ok (search "bad parameter segment"
+                  (error-message (lambda () (mw-only pattern (rejecting :auth))))))))
+  (testing "accepts braces that are not a parameter regex"
+    (let ((mw (mw-only '("/posts/:id{[0-9]{2,}}"
+                         "/a/:p{\\{}/b"
+                         "/x/:p{[{]}/y"
+                         "/files/a{/raw"
+                         "/users/:user-id/edit")
+                       (rejecting :auth))))
+      (ok (= (first (run-mw mw "/posts/12")) 401))
+      (ok (= (first (run-mw mw "/posts/1")) 200))
+      (ok (= (first (run-mw mw "/a/{/b")) 401))
+      (ok (= (first (run-mw mw "/x/{/y")) 401))
+      (ok (= (first (run-mw mw "/files/a{/raw")) 401))
+      (ok (= (first (run-mw mw "/users/42/edit")) 401))
+      (ok (= (first (run-mw mw "/users/42")) 200))))
   (testing "rejects macros and special operators"
     (ok (search "Invalid condition"
                 (error-message (lambda () (mw-only 'when (rejecting :auth))))))
