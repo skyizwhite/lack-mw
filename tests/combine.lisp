@@ -157,11 +157,15 @@
   (testing "rejects keywords and warns about undefined functions"
     (ok (signals (mw-only :admin (rejecting :auth))))
     (ok (signals (mw-only 'no-such-predicate (rejecting :auth)) 'warning)))
-  (testing "rejects an empty condition and NIL in a condition list"
+  (testing "rejects an empty condition, an empty regex and NIL in a condition list"
     (ok (signals (mw-only nil (rejecting :auth)) 'error))
     (ok (signals (mw-except '() (rejecting :auth)) 'error))
     (ok (signals (mw-only (list "/admin/.*" nil) (rejecting :auth)) 'error))
-    (ok (signals (mw-except (list nil) (rejecting :auth)) 'error)))
+    (ok (signals (mw-except (list nil) (rejecting :auth)) 'error))
+    (ok (search "Empty condition"
+                (error-message (lambda () (mw-only "" (rejecting :auth))))))
+    (ok (search "Empty condition"
+                (error-message (lambda () (mw-except (list "/a" "") (rejecting :auth)))))))
   (testing "rejects other invalid conditions with a clear message"
     (ok (search "Invalid condition"
                 (error-message (lambda () (mw-only (list "/admin/.*" (list "/api/.*"))

@@ -45,7 +45,7 @@ A middleware **passes** when it calls the wrapped app. It **fails** when it retu
 
 ### `mw-only` / `mw-except` conditions
 
-`condition` is a path regex, a predicate on `env` (a function or a symbol naming one), or a non-empty list of them (it matches when any of them does). `nil`, an empty list, or `nil` inside the list signals an error.
+`condition` is a path regex, a predicate on `env` (a function or a symbol naming one), or a non-empty list of them (it matches when any of them does). `nil`, an empty list, an empty string, or `nil` inside the list signals an error.
 
 A path regex is a string in [CL-PPCRE](https://edicl.github.io/cl-ppcre/) syntax (Perl-compatible) that must match the **whole** `:path-info`: it is anchored at both ends as if written `\A(?:regex)\z`, so alternations such as `"/a|/b"` stay anchored too. Nothing else is special, so the usual regex rules apply:
 
