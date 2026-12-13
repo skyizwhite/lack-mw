@@ -39,7 +39,6 @@
                    (t n))))))
 
 (defun parse-accept-language (header)
-  "Return a list of (LANG . Q) sorted by descending quality."
   (let ((values '()))
     (dolist (item (ppcre:split "," header))
       (let* ((parts (ppcre:split ";" item))
@@ -120,7 +119,6 @@
        (normalize-language (nth (getf opts :lookup-from-path-index) segments) opts)))))
 
 (defun detect-language (env opts)
-  "Return (values language detected-p)."
   (let ((debug (getf opts :debug)))
     (dolist (detector (getf opts :order) (values (getf opts :fallback-language) nil))
       (handler-case

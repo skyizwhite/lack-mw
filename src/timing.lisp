@@ -15,7 +15,6 @@
   (timers '()))   ; alist (name description . start), oldest first
 
 (defun get-time ()
-  "Current time in milliseconds."
   (/ (float (get-internal-real-time) 1d0)
      (/ internal-time-units-per-second 1000)))
 

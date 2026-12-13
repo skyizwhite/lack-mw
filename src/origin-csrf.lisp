@@ -12,7 +12,6 @@
    :case-insensitive-mode t))
 
 (defun request-origin (env)
-  "The origin of the request URL, e.g. \"http://localhost:8080\"."
   (let* ((scheme (string-downcase (string (or (getf env :url-scheme) "http"))))
          (host (or (gethash "host" (getf env :headers))
                    (let ((name (getf env :server-name))
@@ -25,7 +24,6 @@
     (format nil "~a://~a" scheme host)))
 
 (defun matcher (option default)
-  "Turns a string / list of strings / function (value env) option into a predicate."
   (cond ((null option) default)
         ((stringp option) (lambda (value env)
                             (declare (ignore env))

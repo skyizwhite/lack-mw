@@ -39,7 +39,6 @@ its \"email\" set to the primary address."
     ("User-Agent" . ,+user-agent+)))
 
 (defun api-error (json)
-  "The message of an API error answer, or NIL when JSON is not one."
   (and (hash-table-p json) (gethash "message" json)))
 
 (defun token-from-code (client-id client-secret code)

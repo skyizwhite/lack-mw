@@ -26,7 +26,6 @@
     (ironclad:byte-array-to-hex-string result)))
 
 (defun body-octets (body)
-  "The response body as one octet vector, or NIL when it cannot be read."
   (flet ((to-octets (x)
            (etypecase x
              (string (babel:string-to-octets x :encoding :utf-8))

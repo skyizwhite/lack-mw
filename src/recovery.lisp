@@ -58,8 +58,6 @@
            "Internal Server Error")))))
 
 (defun call-with-recovery (thunk handle)
-  "Calls THUNK. If an error is left unhandled by THUNK, captures its backtrace,
-unwinds and returns the result of calling HANDLE with the condition and it."
   (multiple-value-bind (condition backtrace)
       (block caught
         (handler-bind ((error (lambda (c)

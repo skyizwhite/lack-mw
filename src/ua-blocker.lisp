@@ -8,8 +8,6 @@
 (in-package #:lack-mw/ua-blocker)
 
 (defun blocklist-scanner (blocklist)
-  "A scanner for BLOCKLIST: a list of user agents, matched literally anywhere in
-the upcased User-Agent, or a regex string or scanner run on it as is."
   (etypecase blocklist
     (null nil)
     (list (ppcre:create-scanner

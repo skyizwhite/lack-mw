@@ -33,7 +33,6 @@
 ;;; Minimal JSON encoding for object messages
 
 (defun object-pairs (object)
-  "Returns (key . value) pairs of a hash-table, an alist or a plist."
   (cond ((hash-table-p object)
          (loop for k being the hash-keys of object using (hash-value v) collect (cons k v)))
         ((consp (first object)) object)

@@ -45,7 +45,6 @@
   (string-downcase (string key)))
 
 (defun make-csp-parts (policy)
-  "Return a list of parts: strings, or (directive . fn) for dynamic values."
   (loop for (key value) on policy by #'cddr
         collect (let ((values (if (listp value) value (list value))))
                   (cons (directive-name key)
@@ -57,7 +56,6 @@
   (some (lambda (part) (some #'consp (cdr part))) parts))
 
 (defun resolve-source (source env)
-  "Resolve a dynamic source (directive . handler). Returns (values string new-env)."
   (destructuring-bind (directive . handler) source
     (if (eq handler :nonce)
         (let ((nonce (or (secure-headers-nonce env) (generate-nonce))))
@@ -69,7 +67,6 @@
           (values str (append additions env))))))
 
 (defun render-csp (parts env)
-  "Render CSP parts into a header value. Returns (values string new-env)."
   (values
    (format nil "~{~A~^; ~}"
            (loop for (name . sources) in parts

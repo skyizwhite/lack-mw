@@ -11,7 +11,6 @@
   (list 413 (list :content-type "text/plain; charset=utf-8") (list "Payload Too Large")))
 
 (defun body-exceeds-p (stream max-size)
-  "Reads STREAM (a circular stream) until EOF or past MAX-SIZE, then rewinds it."
   (let ((buffer (make-array 16384 :element-type '(unsigned-byte 8)))
         (size 0))
     (prog1

@@ -14,7 +14,6 @@
   (if (functionp value) (funcall value env res) value))
 
 (defun rule-value (rule env res)
-  "The Cache-Control value RULE gives, and whether it matched."
   (destructuring-bind (matcher value &key status) rule
     (if (and (or (null status) (member (first res) status))
              (if (stringp matcher)

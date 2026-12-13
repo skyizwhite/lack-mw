@@ -34,8 +34,6 @@
 ;;; JWK
 
 (defun jwk-get (jwk name)
-  "Gets the member NAME (a string) of JWK, which may be a hash-table,
-an alist (string or symbol keys) or a plist (keyword keys)."
   (cond ((hash-table-p jwk) (values (gethash name jwk)))
         ((and (consp jwk) (consp (first jwk)))
          (cdr (assoc name jwk :test #'string-equal)))
@@ -51,7 +49,6 @@ an alist (string or symbol keys) or a plist (keyword keys)."
       octets))
 
 (defun jwk-to-key (jwk)
-  "Converts a public JWK (RSA, EC P-256/P-384/P-521, OKP Ed25519) into an ironclad public key."
   (let ((kty (jwk-get jwk "kty")))
     (cond
       ((equal kty "RSA")
@@ -99,7 +96,6 @@ an alist (string or symbol keys) or a plist (keyword keys)."
         signature))))
 
 (defun verify-signature (alg key token)
-  "Verifies the signature and the header alg of TOKEN. Returns true on success."
   (handler-case
       (handler-bind ((warning #'muffle-warning))
         (if (member alg '(:rs256 :rs384 :rs512 :ps256 :ps384 :ps512))
@@ -137,9 +133,6 @@ an alist (string or symbol keys) or a plist (keyword keys)."
                        (if (listp value) value (list value)))))))))
 
 (defun verify-jwt (token key alg &optional verification)
-  "Verifies TOKEN with KEY (octets/string for HS*, an ironclad public key or a JWK otherwise)
-and ALG, then checks the claims per VERIFICATION (plist of :iss :nbf :exp :iat :aud).
-Returns (values claims-alist T) on success, NIL when verification fails."
   (let ((alg (normalize-alg alg)))
     (when (and (= (count #\. token) 2)
                (verify-signature alg (to-key key alg) token))
@@ -196,7 +189,6 @@ Returns (values claims-alist T) on success, NIL when verification fails."
               signed)))))))
 
 (defun get-cookie-token (env cookie)
-  "COOKIE is a cookie name, or a plist (:key name :secret secret :prefix-options :secure/:host)."
   (let ((header (header env "cookie")))
     (when header
       (destructuring-bind (&key key secret prefix-options)
@@ -211,7 +203,6 @@ Returns (values claims-alist T) on success, NIL when verification fails."
                 (t value)))))))
 
 (defun extract-token (env header-name cookie)
-  "Returns (values token error-description). TOKEN is NIL when missing or malformed."
   (let ((credentials (header env header-name)))
     (if (and credentials (string/= credentials ""))
         (let ((parts (ppcre:split "\\s+" credentials)))

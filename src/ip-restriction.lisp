@@ -16,7 +16,6 @@
    "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])$"))
 
 (defun address-type (addr)
-  "Return :ipv4, :ipv6 or NIL."
   (cond ((ppcre:scan +ipv4-scanner+ addr) :ipv4)
         ((find #\: addr) :ipv6)))
 
@@ -28,7 +27,6 @@
           :initial-value 0))
 
 (defun parse-ipv6-groups (str whole allow-ipv4)
-  "Parse colon separated hex groups (last one may be dotted IPv4) into a list of 16-bit ints."
   (if (string= str "")
       '()
       (let* ((parts (ppcre:split ":" str :limit most-positive-fixnum))
@@ -92,7 +90,6 @@
     n))
 
 (defun build-matcher (rules)
-  "Compile RULES into a predicate on (addr type)."
   (let ((function-rules '())
         (static-ipv4 (make-hash-table))
         (static-ipv6 (make-hash-table))
