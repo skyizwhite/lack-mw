@@ -1,5 +1,6 @@
 (defpackage #:lack-mw/combine
   (:use #:cl)
+  (:import-from #:alexandria)
   (:import-from #:cl-ppcre)
   (:export #:mw-some
            #:mw-every
@@ -105,16 +106,18 @@ is then tried. The last middleware's outcome (response or error) is final."
 (defun conditional-middleware (condition middlewares apply-on-match)
   (when (null condition)
     (error "Empty condition: give a path pattern, a predicate or a non-empty list of them"))
-  (let* ((conditions (if (listp condition) condition (list condition)))
-         (predicates (mapcar #'condition->predicate conditions))
-         (composed (apply #'mw-every middlewares)))
-    (lambda (app)
-      (let ((wrapped (funcall composed app)))
-        (lambda (env)
-          (if (eq (and (some (lambda (p) (funcall p env)) predicates) t)
-                  apply-on-match)
-              (funcall wrapped env)
-              (funcall app env)))))))
+  (let ((conditions (if (listp condition) condition (list condition))))
+    (unless (alexandria:proper-list-p conditions)
+      (error "Invalid condition: ~s" condition))
+    (let ((predicates (mapcar #'condition->predicate conditions))
+          (composed (apply #'mw-every middlewares)))
+      (lambda (app)
+        (let ((wrapped (funcall composed app)))
+          (lambda (env)
+            (if (eq (and (some (lambda (p) (funcall p env)) predicates) t)
+                    apply-on-match)
+                (funcall wrapped env)
+                (funcall app env))))))))
 
 (defun mw-only (condition &rest middlewares)
   "Apply MIDDLEWARES (composed like MW-EVERY) only when CONDITION matches.

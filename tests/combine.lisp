@@ -166,7 +166,10 @@
                 (error-message (lambda () (mw-only (list "/admin/*" (list "/api/*"))
                                             (rejecting :auth))))))
     (ok (search "Invalid condition"
-                (error-message (lambda () (mw-only 42 (rejecting :auth))))))))
+                (error-message (lambda () (mw-only 42 (rejecting :auth))))))
+    (ok (search "Invalid condition"
+                (error-message (lambda () (mw-except (cons "/admin/*" "/billing/*")
+                                            (rejecting :auth))))))))
 
 (deftest mw-except-test
   (testing "skips middlewares when the path matches"
