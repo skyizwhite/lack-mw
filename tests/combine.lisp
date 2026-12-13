@@ -174,34 +174,17 @@
     (ok (search "must start with /"
                 (error-message (lambda () (mw-except "public/*" (rejecting :auth))))))
     (ok (search "must start with /"
-                (error-message (lambda () (mw-only (list "/admin/*" "users/:id")
+                (error-message (lambda () (mw-only (list "/admin/*" "users/*")
                                             (rejecting :auth))))))
     (ok (search "must start with /"
                 (error-message (lambda () (mw-only "" (rejecting :auth)))))))
-  (testing "rejects malformed parameter segments"
-    (dolist (pattern '("/files/:p{.+/.+}"
-                       "/x/:p{\\d{2}/y}"
-                       "/a}/:p{.+/.+}"
-                       "/a/:p{[0-9]+/b"
-                       "/a/:p{[0-9]+"
-                       "/posts/:id{}"
-                       "/posts/:id{\\d+}x"))
-      (ok (search "bad parameter segment"
-                  (error-message (lambda () (mw-only pattern (rejecting :auth))))))))
-  (testing "accepts braces that are not a parameter regex"
-    (let ((mw (mw-only '("/posts/:id{[0-9]{2,}}"
-                         "/a/:p{\\{}/b"
-                         "/x/:p{[{]}/y"
-                         "/files/a{/raw"
-                         "/users/:user-id/edit")
-                       (rejecting :auth))))
-      (ok (= (first (run-mw mw "/posts/12")) 401))
-      (ok (= (first (run-mw mw "/posts/1")) 200))
-      (ok (= (first (run-mw mw "/a/{/b")) 401))
-      (ok (= (first (run-mw mw "/x/{/y")) 401))
+  (testing "takes other characters literally"
+    (let ((mw (mw-only '("/a.b" "/files/a{/raw" "/x$y") (rejecting :auth))))
+      (ok (= (first (run-mw mw "/a.b")) 401))
+      (ok (= (first (run-mw mw "/axb")) 200))
       (ok (= (first (run-mw mw "/files/a{/raw")) 401))
-      (ok (= (first (run-mw mw "/users/42/edit")) 401))
-      (ok (= (first (run-mw mw "/users/42")) 200))))
+      (ok (= (first (run-mw mw "/x$y")) 401))
+      (ok (= (first (run-mw mw "/x")) 200))))
   (testing "rejects macros and special operators"
     (ok (search "Invalid condition"
                 (error-message (lambda () (mw-only 'when (rejecting :auth))))))
@@ -218,7 +201,7 @@
       (ok (equal (body (run-mw mw "/maintenance")) "Hello /maintenance"))
       (ok (null *calls*))))
   (testing "any of several patterns"
-    (let ((mw (mw-except '("/maintenance" "/public/users/:id")
+    (let ((mw (mw-except '("/maintenance" "/public/users/*")
                          (pass-through :m1) (pass-through :m2))))
       (run-mw mw "/secret")
       (ok (equal *calls* '(:m2 :m1)))
@@ -227,7 +210,7 @@
       (ok (equal (body (run-mw mw "/public/users/123")) "Hello /public/users/123"))
       (ok (null *calls*))
       (run-mw mw "/public/users/123/edit")
-      (ok (equal *calls* '(:m2 :m1)))))
+      (ok (null *calls*))))
   (testing "patterns and predicates"
     (let ((mw (mw-except (list "/maintenance"
                                (lambda (env) (search "public" (getf env :path-info))))
@@ -242,20 +225,19 @@
     (let ((mw (mw-except "/api/public/*" (rejecting :auth))))
       (ok (= (first (run-mw mw "/api/public")) 200))
       (ok (= (first (run-mw mw "/api/public/foo/bar")) 200))
+      (ok (= (first (run-mw mw "/api/publicity")) 401))
       (ok (= (first (run-mw mw "/api/private")) 401)))
     (let ((mw (mw-except "*" (rejecting :auth))))
       (ok (= (first (run-mw mw "/anything")) 200)))
+    (let ((mw (mw-except "/*" (rejecting :auth))))
+      (ok (= (first (run-mw mw "/")) 200))
+      (ok (= (first (run-mw mw "/a/b")) 200))))
+  (testing "a * inside the pattern matches within one segment"
     (let ((mw (mw-except "/files/*.png" (rejecting :auth))))
       (ok (= (first (run-mw mw "/files/a.png")) 200))
-      (ok (= (first (run-mw mw "/files/a.jpg")) 401))))
-  (testing "regex and optional params"
-    (let ((mw (mw-except '("/posts/:id{[0-9]+}" "/animal/:type?") (rejecting :auth))))
-      (ok (= (first (run-mw mw "/posts/123")) 200))
-      (ok (= (first (run-mw mw "/posts/abc")) 401))
-      (ok (= (first (run-mw mw "/animal")) 200))
-      (ok (= (first (run-mw mw "/animal/dog")) 200))
-      (ok (= (first (run-mw mw "/animal/dog/cat")) 401)))
-    (let ((mw (mw-except "/:lang?" (rejecting :auth))))
-      (ok (= (first (run-mw mw "/")) 200))
-      (ok (= (first (run-mw mw "/en")) 200))
-      (ok (= (first (run-mw mw "/en/about")) 401)))))
+      (ok (= (first (run-mw mw "/files/a.jpg")) 401))
+      (ok (= (first (run-mw mw "/files/a/b.png")) 401)))
+    (let ((mw (mw-except "/users/*/edit" (rejecting :auth))))
+      (ok (= (first (run-mw mw "/users/42/edit")) 200))
+      (ok (= (first (run-mw mw "/users/42")) 401))
+      (ok (= (first (run-mw mw "/users/4/2/edit")) 401)))))

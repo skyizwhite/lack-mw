@@ -52,10 +52,10 @@ A middleware **passes** when it calls the wrapped app. It **fails** when it retu
 | `"/maintenance"` | exactly `/maintenance` |
 | `"/api/public/*"` | `/api/public` and everything below it |
 | `"*"` | every path |
-| `"/files/*.png"` | `*` anywhere else matches any characters |
-| `"/users/:id"` | one path segment |
-| `"/posts/:id{[0-9]+}"` | one segment matching the regex |
-| `"/animal/:type?"` | `/animal` and `/animal/dog` |
+| `"/users/*/edit"` | a `*` anywhere else matches within one segment, e.g. `/users/42/edit` |
+| `"/files/*.png"` | `/files/a.png`, but not `/files/a/b.png` |
+
+Patterns must be `"*"` or start with `/`. Only `*` is special; every other character is matched literally. Use a predicate for anything finer.
 
 ## Notes
 
@@ -64,4 +64,3 @@ A middleware **passes** when it calls the wrapped app. It **fails** when it retu
 - A middleware that returns a response without calling the app counts as failing in `mw-some`, because Lack middlewares reject requests by returning a response instead of signalling an error. Conversely, a middleware that returns a delayed response `(lambda (responder) ...)` passes only if it has called the app by the time it returns.
 - For a false condition, `mw-condition` signals `unmet-condition`, which ends up as a server error unless handled.
 - `mw-only` replaces Lack's builtin `lack/middleware/when` (`(:when test middleware)` in `lack:builder`), adding path patterns and several middlewares.
-- Path patterns only support the syntax above: they must be `"*"` or start with `/`, a `:name` may contain letters, digits, `_` and `-`, and a `{regex}` must not contain `/`. Other patterns signal an error.

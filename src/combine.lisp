@@ -57,68 +57,22 @@ is then tried. The last middleware's outcome (response or error) is final."
                            (return res))))
                 finally (return (funcall app env))))))))
 
-(alexandria:define-constant +param-segment-regex+
-  "^:[A-Za-z0-9_-]+(?:\\{(.+)\\})?(\\?)?$"
-  :test #'string=)
-
-(defun segment-regex (segment)
-  (flet ((literal (str)
-           (format nil "~{~a~^.*~}"
-                   (mapcar #'ppcre:quote-meta-chars
-                           (ppcre:split "\\*" str :limit most-positive-fixnum)))))
-    (multiple-value-bind (match groups)
-        (ppcre:scan-to-strings +param-segment-regex+ segment)
-      (if match
-          (let ((re (if (aref groups 0) (format nil "(?:~a)" (aref groups 0)) "[^/]+")))
-            (if (aref groups 1)
-                (format nil "(?:/~a)?" re)
-                (format nil "/~a" re)))
-          (format nil "/~a" (literal segment))))))
+(defun check-path-pattern (pattern)
+  (unless (or (string= pattern "*")
+              (alexandria:starts-with-subseq "/" pattern))
+    (error "Invalid path pattern (must start with /): ~s" pattern)))
 
 (defun path-pattern-scanner (pattern)
   (if (string= pattern "*")
       (ppcre:create-scanner "")
       (let* ((tail-wildcard (and (> (length pattern) 1)
-                                 (string= "/*" pattern :start2 (- (length pattern) 2))))
-             (body (if tail-wildcard (subseq pattern 0 (- (length pattern) 2)) pattern))
-             (segments (rest (ppcre:split "/" body :limit most-positive-fixnum))))
+                                 (alexandria:ends-with-subseq "/*" pattern)))
+             (body (if tail-wildcard (subseq pattern 0 (- (length pattern) 2)) pattern)))
         (ppcre:create-scanner
-         (format nil "^(?:~:[~;/~]~{~a~}~:[~;|/~])~:[~;(?:/.*)?~]$"
-                 (and (null segments) (not tail-wildcard))
-                 (mapcar #'segment-regex segments)
-                 (and segments
-                      (every (lambda (segment) (ppcre:scan "^:.*\\?$" segment)) segments))
+         (format nil "^~{~a~^[^/]*~}~:[~;(?:/.*)?~]$"
+                 (mapcar #'ppcre:quote-meta-chars
+                         (ppcre:split "\\*" body :limit most-positive-fixnum))
                  tail-wildcard)))))
-
-(defun balanced-braces-p (regex)
-  (loop with depth = 0
-        with in-class = nil
-        with i = 0
-        while (< i (length regex))
-        do (let ((char (char regex i)))
-             (cond ((char= char #\\) (incf i))
-                   (in-class (when (char= char #\]) (setf in-class nil)))
-                   ((char= char #\[) (setf in-class t))
-                   ((char= char #\{) (incf depth))
-                   ((char= char #\}) (when (minusp (decf depth)) (return nil)))))
-           (incf i)
-        finally (return (zerop depth))))
-
-(defun valid-param-segment-p (segment)
-  (multiple-value-bind (match groups) (ppcre:scan-to-strings +param-segment-regex+ segment)
-    (and match
-         (or (null (aref groups 0))
-             (balanced-braces-p (aref groups 0))))))
-
-(defun check-path-pattern (pattern)
-  (unless (or (string= pattern "*")
-              (alexandria:starts-with-subseq "/" pattern))
-    (error "Invalid path pattern (must start with /): ~s" pattern))
-  (dolist (segment (ppcre:split "/" pattern))
-    (when (and (alexandria:starts-with-subseq ":" segment)
-               (not (valid-param-segment-p segment)))
-      (error "Invalid path pattern (bad parameter segment ~s; a {regex} must not contain /): ~s"
-             segment pattern))))
 
 (defun condition->predicate (condition)
   (typecase condition
