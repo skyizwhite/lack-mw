@@ -10,7 +10,7 @@ Every middleware is a function that takes its options and returns a Lack middlew
 (lack:builder
   (accesslog-middleware)
   (cors-middleware :origin "https://example.com")
-  (mw-only "/admin/*"
+  (mw-only "/admin(/.*)?"
     (basic-auth-middleware :authenticator #'check-password))
   *app*)
 ```

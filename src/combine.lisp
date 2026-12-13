@@ -57,28 +57,13 @@ is then tried. The last middleware's outcome (response or error) is final."
                            (return res))))
                 finally (return (funcall app env))))))))
 
-(defun check-path-pattern (pattern)
-  (unless (or (string= pattern "*")
-              (alexandria:starts-with-subseq "/" pattern))
-    (error "Invalid path pattern (must start with /): ~s" pattern)))
-
-(defun path-pattern-scanner (pattern)
-  (if (string= pattern "*")
-      (ppcre:create-scanner "")
-      (let* ((tail-wildcard (and (> (length pattern) 1)
-                                 (alexandria:ends-with-subseq "/*" pattern)))
-             (body (if tail-wildcard (subseq pattern 0 (- (length pattern) 2)) pattern)))
-        (ppcre:create-scanner
-         (format nil "^~{~a~^[^/]*~}~:[~;(?:/.*)?~]$"
-                 (mapcar #'ppcre:quote-meta-chars
-                         (ppcre:split "\\*" body :limit most-positive-fixnum))
-                 tail-wildcard)))))
-
 (defun condition->predicate (condition)
   (typecase condition
     (string
-     (check-path-pattern condition)
-     (let ((scanner (path-pattern-scanner condition)))
+     (let ((scanner (ppcre:create-scanner
+                     `(:sequence :modeless-start-anchor
+                                 ,(ppcre:parse-string condition)
+                                 :modeless-end-anchor-no-newline))))
        (lambda (env) (ppcre:scan scanner (or (getf env :path-info) "")))))
     (function condition)
     (symbol
@@ -94,7 +79,7 @@ is then tried. The last middleware's outcome (response or error) is final."
 
 (defun conditional-middleware (condition middlewares apply-on-match)
   (when (null condition)
-    (error "Empty condition: give a path pattern, a predicate or a non-empty list of them"))
+    (error "Empty condition: give a regex, a predicate or a non-empty list of them"))
   (let ((conditions (if (listp condition) condition (list condition))))
     (unless (alexandria:proper-list-p conditions)
       (error "Invalid condition: ~s" condition))
@@ -110,10 +95,12 @@ is then tried. The last middleware's outcome (response or error) is final."
 
 (defun mw-only (condition &rest middlewares)
   "Apply MIDDLEWARES (composed like MW-EVERY) only when CONDITION matches.
-CONDITION is a path pattern, a predicate on ENV, or a non-empty list of them."
+CONDITION is a path regex matching the whole PATH-INFO, a predicate on ENV,
+or a non-empty list of them."
   (conditional-middleware condition middlewares t))
 
 (defun mw-except (condition &rest middlewares)
   "Apply MIDDLEWARES (composed like MW-EVERY) unless CONDITION matches.
-CONDITION is a path pattern, a predicate on ENV, or a non-empty list of them."
+CONDITION is a path regex matching the whole PATH-INFO, a predicate on ENV,
+or a non-empty list of them."
   (conditional-middleware condition middlewares nil))

@@ -20,7 +20,7 @@
   (lack:builder
     ;; Public pages need nothing. Everything else: clients in the local network
     ;; pass directly, others must pass authentication and rate limiting.
-    (mw-except '("/" "/public/*")
+    (mw-except '("/" "/public(/.*)?")
       (mw-some
         (ip-restriction-middleware :allow-list '("192.168.0.0/16"))
         (mw-every *my-auth* *my-rate-limit*)))
@@ -45,17 +45,22 @@ A middleware **passes** when it calls the wrapped app. It **fails** when it retu
 
 ### `mw-only` / `mw-except` conditions
 
-`condition` is a path pattern string, a predicate on `env` (a function or a symbol naming one), or a non-empty list of them (it matches when any of them does). `nil`, an empty list, or `nil` inside the list signals an error. Path patterns are matched against `:path-info` with this syntax:
+`condition` is a path regex, a predicate on `env` (a function or a symbol naming one), or a non-empty list of them (it matches when any of them does). `nil`, an empty list, or `nil` inside the list signals an error.
 
-| Pattern | Matches |
+A path regex is a string in [CL-PPCRE](https://edicl.github.io/cl-ppcre/) syntax (Perl-compatible) that must match the **whole** `:path-info`: it is anchored at both ends as if written `\A(?:regex)\z`, so alternations such as `"/a|/b"` stay anchored too. Nothing else is special, so the usual regex rules apply:
+
+| Regex | Matches |
 | --- | --- |
 | `"/maintenance"` | exactly `/maintenance` |
-| `"/api/public/*"` | `/api/public` and everything below it |
-| `"*"` | every path |
-| `"/users/*/edit"` | a `*` anywhere else matches within one segment, e.g. `/users/42/edit` |
-| `"/files/*.png"` | `/files/a.png`, but not `/files/a/b.png` |
+| `"/admin(/.*)?"` | `/admin` and everything below it |
+| `"/admin/.*"` | everything below `/admin/`, but not `/admin` itself |
+| `".*"` | every path |
+| `"/posts/[0-9]+"` | `/posts/123`, but not `/posts/abc` |
+| `"/files/[^/]+\\.png"` | `/files/a.png`, but not `/files/a/b.png` |
 
-Patterns must be `"*"` or start with `/`. Only `*` is special; every other character is matched literally. Use a predicate for anything finer.
+- `/path` and `/path/` are different paths. Put [`trim-trailing-slash-middleware` or `append-trailing-slash-middleware`](/docs/trailing-slash.md) in front to normalize them if needed.
+- Characters such as `.`, `*`, `+`, `?`, `(` and `[` are regex syntax: `.` matches any character, and `*` is a quantifier, not a wildcard (`"/admin/*"` means `/admin` followed by any number of `/`). To match them literally, escape each with `\\` in a Lisp string (`"/favicon\\.ico"`), or escape a whole string with `cl-ppcre:quote-meta-chars` (`(ppcre:quote-meta-chars "/favicon.ico")`).
+- An invalid regex signals `cl-ppcre:ppcre-syntax-error` when the middleware is built.
 
 ## Notes
 
@@ -63,4 +68,4 @@ Patterns must be `"*"` or start with `/`. Only `*` is special; every other chara
 - Conditions and middlewares are both functions of one argument and cannot be told apart, so conditions must be wrapped in `mw-condition` for `mw-some` / `mw-every`. `mw-only` and `mw-except` take predicates directly.
 - A middleware that returns a response without calling the app counts as failing in `mw-some`, because Lack middlewares reject requests by returning a response instead of signalling an error. Conversely, a middleware that returns a delayed response `(lambda (responder) ...)` passes only if it has called the app by the time it returns.
 - For a false condition, `mw-condition` signals `unmet-condition`, which ends up as a server error unless handled.
-- `mw-only` replaces Lack's builtin `lack/middleware/when` (`(:when test middleware)` in `lack:builder`), adding path patterns and several middlewares.
+- `mw-only` replaces Lack's builtin `lack/middleware/when` (`(:when test middleware)` in `lack:builder`), adding path regexes and several middlewares.

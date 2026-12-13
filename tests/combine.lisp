@@ -2,6 +2,7 @@
   (:use #:cl
         #:rove)
   (:import-from #:lack)
+  (:import-from #:cl-ppcre)
   (:import-from #:lack/test
                 #:generate-env)
   (:import-from #:lack-mw/combine
@@ -134,7 +135,7 @@
 
 (deftest mw-only-test
   (testing "applies middlewares only when the path matches"
-    (let ((mw (mw-only "/admin/*" (pass-through :m1) (pass-through :m2))))
+    (let ((mw (mw-only "/admin/.*" (pass-through :m1) (pass-through :m2))))
       (run-mw mw "/admin/users")
       (ok (equal *calls* '(:m2 :m1)))
       (ok (equal (body (run-mw mw "/public")) "Hello /public"))
@@ -159,32 +160,20 @@
   (testing "rejects an empty condition and NIL in a condition list"
     (ok (signals (mw-only nil (rejecting :auth)) 'error))
     (ok (signals (mw-except '() (rejecting :auth)) 'error))
-    (ok (signals (mw-only (list "/admin/*" nil) (rejecting :auth)) 'error))
+    (ok (signals (mw-only (list "/admin/.*" nil) (rejecting :auth)) 'error))
     (ok (signals (mw-except (list nil) (rejecting :auth)) 'error)))
   (testing "rejects other invalid conditions with a clear message"
     (ok (search "Invalid condition"
-                (error-message (lambda () (mw-only (list "/admin/*" (list "/api/*"))
+                (error-message (lambda () (mw-only (list "/admin/.*" (list "/api/.*"))
                                             (rejecting :auth))))))
     (ok (search "Invalid condition"
                 (error-message (lambda () (mw-only 42 (rejecting :auth))))))
     (ok (search "Invalid condition"
-                (error-message (lambda () (mw-except (cons "/admin/*" "/billing/*")
+                (error-message (lambda () (mw-except (cons "/admin/.*" "/billing/.*")
                                             (rejecting :auth)))))))
-  (testing "rejects path patterns not starting with /"
-    (ok (search "must start with /"
-                (error-message (lambda () (mw-except "public/*" (rejecting :auth))))))
-    (ok (search "must start with /"
-                (error-message (lambda () (mw-only (list "/admin/*" "users/*")
-                                            (rejecting :auth))))))
-    (ok (search "must start with /"
-                (error-message (lambda () (mw-only "" (rejecting :auth)))))))
-  (testing "takes other characters literally"
-    (let ((mw (mw-only '("/a.b" "/files/a{/raw" "/x$y") (rejecting :auth))))
-      (ok (= (first (run-mw mw "/a.b")) 401))
-      (ok (= (first (run-mw mw "/axb")) 200))
-      (ok (= (first (run-mw mw "/files/a{/raw")) 401))
-      (ok (= (first (run-mw mw "/x$y")) 401))
-      (ok (= (first (run-mw mw "/x")) 200))))
+  (testing "rejects invalid regexes"
+    (ok (signals (mw-only "/admin/(" (rejecting :auth)) 'ppcre:ppcre-syntax-error))
+    (ok (signals (mw-only "a)|(b" (rejecting :auth)) 'ppcre:ppcre-syntax-error)))
   (testing "rejects macros and special operators"
     (ok (search "Invalid condition"
                 (error-message (lambda () (mw-only 'when (rejecting :auth))))))
@@ -201,7 +190,7 @@
       (ok (equal (body (run-mw mw "/maintenance")) "Hello /maintenance"))
       (ok (null *calls*))))
   (testing "any of several patterns"
-    (let ((mw (mw-except '("/maintenance" "/public/users/*")
+    (let ((mw (mw-except '("/maintenance" "/public/users/.*")
                          (pass-through :m1) (pass-through :m2))))
       (run-mw mw "/secret")
       (ok (equal *calls* '(:m2 :m1)))
@@ -221,23 +210,28 @@
       (ok (null *calls*))
       (run-mw mw "/public/users/123")
       (ok (null *calls*))))
-  (testing "wildcards"
-    (let ((mw (mw-except "/api/public/*" (rejecting :auth))))
+  (testing "regexes match the whole path"
+    (let ((mw (mw-except "/api/public(/.*)?" (rejecting :auth))))
       (ok (= (first (run-mw mw "/api/public")) 200))
       (ok (= (first (run-mw mw "/api/public/foo/bar")) 200))
       (ok (= (first (run-mw mw "/api/publicity")) 401))
-      (ok (= (first (run-mw mw "/api/private")) 401)))
-    (let ((mw (mw-except "*" (rejecting :auth))))
-      (ok (= (first (run-mw mw "/anything")) 200)))
-    (let ((mw (mw-except "/*" (rejecting :auth))))
-      (ok (= (first (run-mw mw "/")) 200))
-      (ok (= (first (run-mw mw "/a/b")) 200))))
-  (testing "a * inside the pattern matches within one segment"
-    (let ((mw (mw-except "/files/*.png" (rejecting :auth))))
+      (ok (= (first (run-mw mw "/v1/api/public")) 401)))
+    (let ((mw (mw-except "/admin/.*" (rejecting :auth))))
+      (ok (= (first (run-mw mw "/admin/")) 200))
+      (ok (= (first (run-mw mw "/admin/users")) 200))
+      (ok (= (first (run-mw mw "/admin")) 401)))
+    (let ((mw (mw-except ".*" (rejecting :auth))))
+      (ok (= (first (run-mw mw "/anything")) 200))))
+  (testing "alternations stay anchored"
+    (let ((mw (mw-except "/a|/b" (rejecting :auth))))
+      (ok (= (first (run-mw mw "/a")) 200))
+      (ok (= (first (run-mw mw "/b")) 200))
+      (ok (= (first (run-mw mw "/ax")) 401))
+      (ok (= (first (run-mw mw "/xb")) 401))))
+  (testing "regex syntax"
+    (let ((mw (mw-except '("/posts/[0-9]+" "/files/[^/]+\\.png") (rejecting :auth))))
+      (ok (= (first (run-mw mw "/posts/123")) 200))
+      (ok (= (first (run-mw mw "/posts/abc")) 401))
       (ok (= (first (run-mw mw "/files/a.png")) 200))
-      (ok (= (first (run-mw mw "/files/a.jpg")) 401))
-      (ok (= (first (run-mw mw "/files/a/b.png")) 401)))
-    (let ((mw (mw-except "/users/*/edit" (rejecting :auth))))
-      (ok (= (first (run-mw mw "/users/42/edit")) 200))
-      (ok (= (first (run-mw mw "/users/42")) 401))
-      (ok (= (first (run-mw mw "/users/4/2/edit")) 401)))))
+      (ok (= (first (run-mw mw "/files/axpng")) 401))
+      (ok (= (first (run-mw mw "/files/a/b.png")) 401)))))
