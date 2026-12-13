@@ -91,12 +91,19 @@ is then tried. The last middleware's outcome (response or error) is final."
 
 (defun condition->predicate (condition)
   (typecase condition
-    (string (let ((scanner (path-pattern-scanner condition)))
-              (lambda (env) (ppcre:scan scanner (or (getf env :path-info) "")))))
+    (string
+     (unless (or (string= condition "*")
+                 (alexandria:starts-with-subseq "/" condition))
+       (error "Invalid path pattern (must start with /): ~s" condition))
+     (let ((scanner (path-pattern-scanner condition)))
+       (lambda (env) (ppcre:scan scanner (or (getf env :path-info) "")))))
     (function condition)
     (symbol
      ;; called through the symbol so that a later redefinition is picked up
-     (when (or (keywordp condition) (member condition '(t nil)))
+     (when (or (keywordp condition)
+               (member condition '(t nil))
+               (macro-function condition)
+               (special-operator-p condition))
        (error "Invalid condition: ~s" condition))
      (unless (fboundp condition)
        (warn "Condition ~s is not a defined function yet" condition))

@@ -169,7 +169,15 @@
                 (error-message (lambda () (mw-only 42 (rejecting :auth))))))
     (ok (search "Invalid condition"
                 (error-message (lambda () (mw-except (cons "/admin/*" "/billing/*")
-                                            (rejecting :auth))))))))
+                                            (rejecting :auth)))))))
+  (testing "rejects path patterns not starting with /"
+    (ok (signals (mw-except "public/*" (rejecting :auth)) 'error))
+    (ok (signals (mw-only (list "/admin/*" "users/:id") (rejecting :auth)) 'error))
+    (ok (signals (mw-only "" (rejecting :auth)) 'error)))
+  (testing "rejects macros and special operators"
+    (ok (signals (mw-only 'when (rejecting :auth)) 'error))
+    (ok (signals (mw-only 'if (rejecting :auth)) 'error))
+    (ok (signals (mw-only '(lambda (env) env) (rejecting :auth)) 'error))))
 
 (deftest mw-except-test
   (testing "skips middlewares when the path matches"
