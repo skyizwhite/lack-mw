@@ -20,6 +20,16 @@
     `(200 (:content-type "text/plain") (,text))))
 
 (deftest builtin
+  (testing "Lack middlewares are defined"
+    (dolist (name '("accesslog-middleware" "basic-auth-middleware" "backtrace-middleware"
+                    "session-csrf-middleware" "mount-middleware" "session-middleware"
+                    "static-middleware"))
+      (dolist (package '(#:lack-mw/builtin #:lack-mw))
+        (multiple-value-bind (symbol status)
+            (find-symbol (string-upcase name) package)
+          (ok (and (eq status :external) (fboundp symbol))
+              (format nil "~A in ~A" name package))))))
+
   (testing "basic-auth"
     (testing-app (lack:builder
                   (basic-auth-middleware

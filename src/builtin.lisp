@@ -1,11 +1,10 @@
-(defpackage #:lack-mw/builtin
+(uiop:define-package #:lack-mw/builtin
   (:use #:cl)
   (:import-from #:lack/middleware/accesslog
                 #:*lack-middleware-accesslog*
                 #:*time-format*
                 #:default-formatter)
-  (:import-from #:lack/middleware/auth/basic
-                #:*lack-middleware-auth-basic*)
+  (:import-from #:lack/middleware/auth/basic)
   (:import-from #:lack/middleware/backtrace
                 #:*lack-middleware-backtrace*)
   (:import-from #:lack/middleware/csrf
@@ -22,50 +21,29 @@
                 #:make-memory-store)
   (:import-from #:lack/middleware/static
                 #:*lack-middleware-static*)
-  (:export #:accesslog-middleware
-           #:*time-format*
+  (:export #:*time-format*
            #:default-formatter
-           #:basic-auth-middleware
-           #:backtrace-middleware
-           #:session-csrf-middleware
            #:csrf-token
            #:csrf-html-tag
-           #:mount-middleware
-           #:session-middleware
            #:make-cookie-state
-           #:make-memory-store
-           #:static-middleware))
+           #:make-memory-store))
 (in-package #:lack-mw/builtin)
 
-(defun lack-middleware (symbol options)
-  (lambda (app)
-    (apply (symbol-value symbol) app options)))
+(defmacro define-lack-middlewares (&rest specs)
+  `(progn
+     ,@(loop for (function symbol) in specs
+             append `((defun ,function (&rest options)
+                        ,@(uiop:ensure-list (documentation symbol 'variable))
+                        (lambda (app)
+                          (apply ,symbol app options)))
+                      (eval-when (:compile-toplevel :load-toplevel :execute)
+                        (export ',function))))))
 
-(defun accesslog-middleware (&rest options)
-  "Lack's accesslog middleware (lack/middleware/accesslog)."
-  (lack-middleware '*lack-middleware-accesslog* options))
-
-(defun basic-auth-middleware (&rest options)
-  "Lack's basic auth middleware (lack/middleware/auth/basic)."
-  (lack-middleware '*lack-middleware-auth-basic* options))
-
-(defun backtrace-middleware (&rest options)
-  "Lack's backtrace middleware (lack/middleware/backtrace)."
-  (lack-middleware '*lack-middleware-backtrace* options))
-
-(defun session-csrf-middleware (&rest options)
-  "Lack's token based CSRF middleware (lack/middleware/csrf). Needs
-SESSION-MIDDLEWARE; ORIGIN-CSRF-MIDDLEWARE is the Origin header based one."
-  (lack-middleware '*lack-middleware-csrf* options))
-
-(defun mount-middleware (path mount-app)
-  "Lack's mount middleware (lack/middleware/mount): requests under PATH go to MOUNT-APP."
-  (lack-middleware '*lack-middleware-mount* (list path mount-app)))
-
-(defun session-middleware (&rest options)
-  "Lack's session middleware (lack/middleware/session)."
-  (lack-middleware '*lack-middleware-session* options))
-
-(defun static-middleware (&rest options)
-  "Lack's static middleware (lack/middleware/static)."
-  (lack-middleware '*lack-middleware-static* options))
+(define-lack-middlewares
+  (accesslog-middleware *lack-middleware-accesslog*)
+  (basic-auth-middleware lack/middleware/auth/basic::*lack-middleware-auth-basic*)
+  (backtrace-middleware *lack-middleware-backtrace*)
+  (session-csrf-middleware *lack-middleware-csrf*)
+  (mount-middleware *lack-middleware-mount*)
+  (session-middleware *lack-middleware-session*)
+  (static-middleware *lack-middleware-static*))

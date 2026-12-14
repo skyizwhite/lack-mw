@@ -5,7 +5,7 @@ lack-mw re-exports Lack's built-in middlewares as functions under shorter names,
 | lack-mw | Lack |
 |---|---|
 | `accesslog-middleware` | `lack/middleware/accesslog:*lack-middleware-accesslog*` |
-| `basic-auth-middleware` | `lack/middleware/auth/basic:*lack-middleware-auth-basic*` |
+| `basic-auth-middleware` | `lack/middleware/auth/basic::*lack-middleware-auth-basic*` |
 | `backtrace-middleware` | `lack/middleware/backtrace:*lack-middleware-backtrace*` |
 | `session-csrf-middleware` | `lack/middleware/csrf:*lack-middleware-csrf*` |
 | `mount-middleware` | `lack/middleware/mount:*lack-middleware-mount*` |
