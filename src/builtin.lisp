@@ -29,7 +29,7 @@
            #:make-memory-store))
 (in-package #:lack-mw/builtin)
 
-(defmacro define-lack-middlewares (&rest specs)
+(defmacro define-builtin-middlewares (&rest specs)
   `(progn
      ,@(loop for (function symbol) in specs
              append `((defun ,function (&rest options)
@@ -39,7 +39,7 @@
                       (eval-when (:compile-toplevel :load-toplevel :execute)
                         (export ',function))))))
 
-(define-lack-middlewares
+(define-builtin-middlewares
   (accesslog-middleware *lack-middleware-accesslog*)
   (basic-auth-middleware lack/middleware/auth/basic::*lack-middleware-auth-basic*)
   (backtrace-middleware *lack-middleware-backtrace*)
